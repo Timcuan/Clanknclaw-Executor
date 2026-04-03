@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, test, expect, beforeEach, afterEach } from 'vitest'
 import { writeFile, rm } from 'node:fs/promises'
 import { StateManager } from './state.js'
 import type { DeployedToken } from './types.js'
