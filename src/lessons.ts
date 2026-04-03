@@ -8,9 +8,11 @@ interface LessonsStore {
 
 export class LessonsManager {
   private file: string
+  private archiveFile: string
 
-  constructor(file = 'data/lessons.json') {
+  constructor(file = 'data/lessons.json', archiveFile = 'data/lessons-archive.json') {
     this.file = file
+    this.archiveFile = archiveFile
   }
 
   private async read(): Promise<LessonsStore> {
@@ -69,6 +71,39 @@ export class LessonsManager {
     }
 
     return result
+  }
+
+  async archiveOldLessons(archiveFile?: string): Promise<void> {
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
+    const cutoff = Date.now() - THIRTY_DAYS_MS
+    const targetArchiveFile = archiveFile ?? this.archiveFile
+
+    const all = await this.getAll()
+    const toArchive = all.filter(
+      (l) => !l.pinned && l.createdAt < cutoff
+    )
+
+    if (toArchive.length === 0) return
+
+    const toKeep = all.filter(
+      (l) => l.pinned || l.createdAt >= cutoff
+    )
+
+    // Read existing archive (if any) and append
+    let archive: Lesson[] = []
+    try {
+      const raw = await readFile(targetArchiveFile, 'utf-8')
+      archive = JSON.parse(raw) as Lesson[]
+    } catch {
+      // first time or file doesn't exist
+    }
+
+    // Write merged archive
+    await writeFile(targetArchiveFile, JSON.stringify([...archive, ...toArchive], null, 2))
+    // Save pruned lessons back to main file
+    const store = await this.read()
+    store.lessons = toKeep
+    await this.write(store)
   }
 }
 

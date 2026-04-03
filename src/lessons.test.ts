@@ -80,3 +80,124 @@ describe('LessonsManager', () => {
     expect(unique.size).toBe(ids.length)
   })
 })
+
+describe('LessonsManager.archiveOldLessons', () => {
+  it('archives unpinned lessons older than 30 days', async () => {
+    const tmpMain = `data/lessons-archive-test-main-${Date.now()}.json`
+    const tmpArchive = `data/lessons-archive-test-arch-${Date.now()}.json`
+    const mgr = new LessonsManager(tmpMain)
+
+    // Add old unpinned lesson (35 days ago)
+    await mgr.addLesson({
+      id: '1',
+      outcome: 'dead',
+      content: 'old lesson',
+      createdAt: Date.now() - 35 * 24 * 60 * 60 * 1000,
+      pinned: false,
+      role: 'GENERAL',
+      confidence: 0.5,
+    })
+    // Add recent lesson
+    await mgr.addLesson({
+      id: '2',
+      outcome: 'profitable',
+      content: 'recent lesson',
+      createdAt: Date.now(),
+      pinned: false,
+      role: 'GENERAL',
+      confidence: 0.8,
+    })
+    // Add old PINNED lesson (40 days ago)
+    await mgr.addLesson({
+      id: '3',
+      outcome: 'profitable',
+      content: 'pinned old lesson',
+      createdAt: Date.now() - 40 * 24 * 60 * 60 * 1000,
+      pinned: true,
+      role: 'GENERAL',
+      confidence: 0.9,
+    })
+
+    await mgr.archiveOldLessons(tmpArchive)
+
+    const remaining = await mgr.getAll()
+    expect(remaining).toHaveLength(2) // recent + pinned old
+    expect(remaining.find((l) => l.id === '1')).toBeUndefined() // archived
+    expect(remaining.find((l) => l.id === '2')).toBeDefined()
+    expect(remaining.find((l) => l.id === '3')).toBeDefined()
+
+    const fs = await import('node:fs/promises')
+    await fs.unlink(tmpMain).catch(() => {})
+    await fs.unlink(tmpArchive).catch(() => {})
+  })
+
+  it('does not archive pinned lessons regardless of age', async () => {
+    const tmpMain = `data/lessons-archive-test-pin-${Date.now()}.json`
+    const tmpArchive = `data/lessons-archive-test-pin-arch-${Date.now()}.json`
+    const mgr = new LessonsManager(tmpMain)
+
+    await mgr.addLesson({
+      id: '1',
+      outcome: 'profitable',
+      content: 'very old pinned',
+      createdAt: Date.now() - 100 * 24 * 60 * 60 * 1000,
+      pinned: true,
+      role: 'GENERAL',
+      confidence: 0.95,
+    })
+
+    await mgr.archiveOldLessons(tmpArchive)
+    const remaining = await mgr.getAll()
+    expect(remaining).toHaveLength(1)
+
+    const fs = await import('node:fs/promises')
+    await fs.unlink(tmpMain).catch(() => {})
+    await fs.unlink(tmpArchive).catch(() => {})
+  })
+
+  it('appends to existing archive file', async () => {
+    const tmpMain = `data/lessons-archive-test-append-${Date.now()}.json`
+    const tmpArchive = `data/lessons-archive-test-append-arch-${Date.now()}.json`
+    const mgr = new LessonsManager(tmpMain)
+
+    // Pre-populate archive
+    const fs = await import('node:fs/promises')
+    await fs.writeFile(
+      tmpArchive,
+      JSON.stringify([
+        {
+          id: 'archived-old',
+          outcome: 'dead',
+          content: 'pre-existing archived lesson',
+          createdAt: 1000,
+          pinned: false,
+          role: 'GENERAL',
+          confidence: 0.3,
+        },
+      ])
+    )
+
+    // Add old unpinned lesson to main
+    await mgr.addLesson({
+      id: 'to-archive',
+      outcome: 'dead',
+      content: 'new old lesson',
+      createdAt: Date.now() - 35 * 24 * 60 * 60 * 1000,
+      pinned: false,
+      role: 'GENERAL',
+      confidence: 0.4,
+    })
+
+    await mgr.archiveOldLessons(tmpArchive)
+
+    // Read archive and verify both lessons are there
+    const archiveText = await fs.readFile(tmpArchive, 'utf-8')
+    const archived = JSON.parse(archiveText) as typeof lesson1[]
+    expect(archived).toHaveLength(2)
+    expect(archived.some((l) => l.id === 'archived-old')).toBe(true)
+    expect(archived.some((l) => l.id === 'to-archive')).toBe(true)
+
+    await fs.unlink(tmpMain).catch(() => {})
+    await fs.unlink(tmpArchive).catch(() => {})
+  })
+})
