@@ -1,0 +1,54 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  assertRuntimeOverrideKey,
+  loadRuntimeOverrides,
+} from "./runtime-overrides.js";
+
+const tempDirs: string[] = [];
+
+afterEach(async () => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (!dir) continue;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+async function makeTempRoot(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "clank-runtime-overrides-"));
+  tempDirs.push(dir);
+  await mkdir(dir, { recursive: true });
+  return dir;
+}
+
+describe("loadRuntimeOverrides", () => {
+  it("loads only runtime-overrideable sections from user-config.json", async () => {
+    const rootDir = await makeTempRoot();
+    await writeFile(
+      join(rootDir, "user-config.json"),
+      JSON.stringify({
+        screening: { minVolume1h: 99999 },
+        operations: { notificationLevel: "silent" },
+        walletOverrides: { feeRecipient: "0x123" },
+      }),
+    );
+
+    const overrides = await loadRuntimeOverrides(rootDir);
+    expect(overrides.operations?.notificationLevel).toBe("silent");
+    expect(overrides.walletOverrides?.feeRecipient).toBe("0x123");
+    expect(overrides).not.toHaveProperty("screening");
+  });
+});
+
+describe("assertRuntimeOverrideKey", () => {
+  it("rejects locked policy keys", () => {
+    expect(() => assertRuntimeOverrideKey("screening.minVolume1h")).toThrow(/locked/i);
+  });
+
+  it("allows runtime operation keys", () => {
+    expect(() => assertRuntimeOverrideKey("operations.notificationLevel")).not.toThrow();
+  });
+});

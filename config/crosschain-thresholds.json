@@ -1,0 +1,10 @@
+{
+  "minVolume1h": 10000,
+  "minSwaps1h": 20,
+  "maxLaneSize": 25,
+  "freshnessMinutes": 90,
+  "chains": [
+    "solana",
+    "bsc"
+  ]
+}

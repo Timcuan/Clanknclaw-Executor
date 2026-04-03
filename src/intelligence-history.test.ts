@@ -1,0 +1,43 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { rm } from 'node:fs/promises'
+import type { MarketIntelligence } from './types.js'
+import { IntelligenceHistory } from './intelligence-history.js'
+
+const TEST_FILE = 'data/test-intelligence-history.json'
+
+const intelligence: MarketIntelligence = {
+  currentMeta: ['ai', 'base'],
+  emergingMeta: ['stablecoin'],
+  nextWaveHypotheses: ['stablecoin looks early'],
+  lessonSignals: ['AI deploys still winning'],
+  priorityFocus: ['ai: deploy fast'],
+  avoidTags: ['bsc'],
+  metaBoard: [],
+  narrativeClusters: [],
+  triggerPhrases: [],
+  operatorConfidence: {
+    mode: 'balanced',
+    score: 58,
+    rationale: 'Signals are mixed but still tradable.',
+  },
+}
+
+describe('IntelligenceHistory', () => {
+  beforeEach(async () => {
+    await rm(TEST_FILE, { force: true })
+  })
+
+  afterEach(async () => {
+    await rm(TEST_FILE, { force: true })
+  })
+
+  it('records only one snapshot per day', async () => {
+    const history = new IntelligenceHistory(TEST_FILE)
+    await history.recordSnapshotIfNeeded(intelligence, new Date('2026-03-29T07:00:00+07:00'))
+    await history.recordSnapshotIfNeeded(intelligence, new Date('2026-03-29T08:00:00+07:00'))
+
+    const snapshots = await history.listSnapshots()
+    expect(snapshots).toHaveLength(1)
+    expect(snapshots[0]?.currentMeta).toEqual(['ai', 'base'])
+  })
+})

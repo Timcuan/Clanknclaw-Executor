@@ -1,0 +1,9 @@
+{
+  "minVolume1h": 10000,
+  "minHolderCount": 100,
+  "minTwitterEngagement": 200,
+  "chains": [
+    "solana",
+    "bsc"
+  ]
+}

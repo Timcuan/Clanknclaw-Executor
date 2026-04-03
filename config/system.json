@@ -1,0 +1,8 @@
+{
+  "enabledLanes": {
+    "base": true,
+    "crosschain": true,
+    "copycat": true
+  },
+  "defaultDeployMode": "approval"
+}

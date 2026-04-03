@@ -1,0 +1,9 @@
+{
+  "factories": [
+    "bankr",
+    "clanker",
+    "zora",
+    "doppler",
+    "virtual"
+  ]
+}

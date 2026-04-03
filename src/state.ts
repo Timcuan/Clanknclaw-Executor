@@ -1,0 +1,86 @@
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises'
+import { join, dirname } from 'node:path'
+import type { Address } from 'viem'
+import type { DeployedToken, Chain } from './types.js'
+
+await mkdir('data', { recursive: true })
+
+export class StateManager {
+  private file: string
+
+  constructor(file = 'data/state.json') {
+    this.file = file
+  }
+
+  private async read(): Promise<{ deployedTokens: DeployedToken[] }> {
+    try {
+      const raw = await readFile(this.file, 'utf-8')
+      const parsed = JSON.parse(raw) as unknown
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        'deployedTokens' in parsed &&
+        Array.isArray(parsed.deployedTokens)
+      ) {
+        return { deployedTokens: parsed.deployedTokens as DeployedToken[] }
+      }
+      return { deployedTokens: [] }
+    } catch {
+      return { deployedTokens: [] }
+    }
+  }
+
+  private async write(data: { deployedTokens: DeployedToken[] }): Promise<void> {
+    const tmp = `${this.file}.tmp`
+    await writeFile(tmp, JSON.stringify(data, null, 2))
+    await rename(tmp, this.file)
+  }
+
+  async addToken(token: DeployedToken): Promise<void> {
+    const data = await this.read()
+    data.deployedTokens.push(token)
+    await this.write(data)
+  }
+
+  async getToken(address: Address): Promise<DeployedToken | null> {
+    const { deployedTokens } = await this.read()
+    return deployedTokens.find((t) => t.address.toLowerCase() === address.toLowerCase()) ?? null
+  }
+
+  async listTokens(status?: DeployedToken['status']): Promise<DeployedToken[]> {
+    const { deployedTokens } = await this.read()
+    if (!status) return deployedTokens
+    return deployedTokens.filter((t) => t.status === status)
+  }
+
+  async updateToken(address: Address, updates: Partial<DeployedToken>): Promise<void> {
+    const data = await this.read()
+    const idx = data.deployedTokens.findIndex(
+      (t) => t.address.toLowerCase() === address.toLowerCase(),
+    )
+    if (idx === -1) throw new Error(`Token not found in state: ${address}`)
+    data.deployedTokens[idx] = { ...data.deployedTokens[idx]!, ...updates }
+    await this.write(data)
+  }
+
+  async isDeployed(sourceSymbol: string, sourceChain: Chain): Promise<boolean> {
+    const { deployedTokens } = await this.read()
+    return deployedTokens.some(
+      (t) =>
+        t.sourceTokenSymbol.toUpperCase() === sourceSymbol.toUpperCase() &&
+        t.sourceChain === sourceChain,
+    )
+  }
+
+  async isBlacklisted(address: string): Promise<boolean> {
+    try {
+      const raw = await readFile('data/token-blacklist.json', 'utf-8')
+      const list = JSON.parse(raw) as string[]
+      return list.map((a) => a.toLowerCase()).includes(address.toLowerCase())
+    } catch {
+      return false
+    }
+  }
+}
+
+export const state = new StateManager()

@@ -1,0 +1,54 @@
+# dependencies (bun install)
+node_modules
+
+# output
+out
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# logs
+logs
+_.log
+report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# dotenv environment variable files
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
+
+# IntelliJ based IDEs
+.idea
+
+# Finder (MacOS) folder config
+.DS_Store
+
+# runtime data (auto-created on first run, not committed)
+data/state.json
+data/lessons.json
+data/token-memory.json
+data/token-blacklist.json
+data/agent-control.json
+data/runtime-health.json
+data/intelligence-history.json
+data/test-agent-control.json
+data/alert-history.json
+data/candidate-memory.json
+data/*.tmp
+data/pinata-cache.json
+
+# local operator config
+user-config.json
+
+# editor metadata
+.cursor

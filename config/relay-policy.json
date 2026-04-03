@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "timeoutMs": 3500,
+  "laneFallback": {
+    "baseSignals": true,
+    "crosschainTrending1h": true,
+    "copycatMirrorCandidates": true
+  }
+}

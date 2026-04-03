@@ -1,0 +1,26 @@
+{
+  "decisions": [
+    {
+      "decision": "approve",
+      "focusKey": "crosschain:0",
+      "lane": "crosschain",
+      "symbol": "SOLA",
+      "address": "So11111111111111111111111111111111111111111",
+      "chain": "solana",
+      "summary": "approved SOLA for review",
+      "id": "decision-1775221869187-cusnxw",
+      "createdAt": 1775221869187
+    },
+    {
+      "decision": "reject",
+      "focusKey": "copycat:0",
+      "lane": "copycat",
+      "symbol": "COPY",
+      "address": "So22222222222222222222222222222222222222222",
+      "chain": "solana",
+      "summary": "rejected COPY",
+      "id": "decision-1775221869188-7d9b3m",
+      "createdAt": 1775221869188
+    }
+  ]
+}

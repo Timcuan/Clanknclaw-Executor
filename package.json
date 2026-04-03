@@ -1,0 +1,43 @@
+{
+  "name": "clanknclaw-executor",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "executor": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "start": "bun src/index.ts",
+    "dev": "tsx src/index.ts",
+    "build": "tsup src/index.ts src/cli/index.ts --format esm",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check src/",
+    "format": "biome format --write src/",
+    "typecheck": "tsc --noEmit",
+    "deploy": "bun scripts/deploy.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.9",
+"@types/node": "^25.5.0",
+    "@types/node-cron": "^3.0.11",
+    "@vitest/coverage-v8": "^4.1.2",
+    "tsup": "^8.5.1",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  },
+  "dependencies": {
+    "chalk": "^5.6.2",
+    "clanker-sdk": "^4.2.16",
+    "cli-table3": "^0.6.5",
+    "commander": "^14.0.3",
+    "inquirer": "^13.3.2",
+    "node-cron": "^4.2.1",
+    "openai": "^6.33.0",
+    "ora": "^9.3.0",
+    "pino": "^10.3.1",
+    "telegraf": "^4.16.3",
+    "viem": "^2.47.6",
+    "zod": "^4.3.6"
+  }
+}
