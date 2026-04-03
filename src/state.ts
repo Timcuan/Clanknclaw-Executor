@@ -7,9 +7,20 @@ await mkdir('data', { recursive: true })
 
 export class StateManager {
   private file: string
+  private writeQueue: Promise<void> = Promise.resolve()
 
   constructor(file = 'data/state.json') {
     this.file = file
+  }
+
+  private withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
+    let resolve!: () => void
+    const next = new Promise<void>((r) => {
+      resolve = r
+    })
+    const result = this.writeQueue.then(fn).finally(resolve)
+    this.writeQueue = next
+    return result
   }
 
   private async read(): Promise<{ deployedTokens: DeployedToken[] }> {
@@ -37,9 +48,11 @@ export class StateManager {
   }
 
   async addToken(token: DeployedToken): Promise<void> {
-    const data = await this.read()
-    data.deployedTokens.push(token)
-    await this.write(data)
+    return this.withWriteLock(async () => {
+      const data = await this.read()
+      data.deployedTokens.push(token)
+      await this.write(data)
+    })
   }
 
   async getToken(address: Address): Promise<DeployedToken | null> {
@@ -54,13 +67,15 @@ export class StateManager {
   }
 
   async updateToken(address: Address, updates: Partial<DeployedToken>): Promise<void> {
-    const data = await this.read()
-    const idx = data.deployedTokens.findIndex(
-      (t) => t.address.toLowerCase() === address.toLowerCase(),
-    )
-    if (idx === -1) throw new Error(`Token not found in state: ${address}`)
-    data.deployedTokens[idx] = { ...data.deployedTokens[idx]!, ...updates }
-    await this.write(data)
+    return this.withWriteLock(async () => {
+      const data = await this.read()
+      const idx = data.deployedTokens.findIndex(
+        (t) => t.address.toLowerCase() === address.toLowerCase(),
+      )
+      if (idx === -1) throw new Error(`Token not found in state: ${address}`)
+      data.deployedTokens[idx] = { ...data.deployedTokens[idx]!, ...updates }
+      await this.write(data)
+    })
   }
 
   async isDeployed(sourceSymbol: string, sourceChain: Chain): Promise<boolean> {

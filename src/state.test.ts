@@ -80,3 +80,40 @@ describe('StateManager', () => {
     await expect(state.listTokens()).resolves.toEqual([])
   })
 })
+
+describe('StateManager write mutex', () => {
+  test('concurrent addToken calls do not lose data', async () => {
+    // Use a unique temp file per test run to avoid cross-test pollution
+    const tmpFile = `data/state-mutex-test-${Date.now()}.json`
+    const mgr = new StateManager(tmpFile)
+    const makeToken = (sym: string, addr: string): DeployedToken => ({
+      address: addr as `0x${string}`,
+      name: sym,
+      symbol: sym,
+      chainId: 8453,
+      deployedAt: Date.now(),
+      txHash: '0x1' as `0x${string}`,
+      tokenAdmin: '0x0' as `0x${string}`,
+      trackedWalletLabel: 'test',
+      sourceChain: 'solana',
+      sourceTokenAddress: '0x0',
+      sourceTokenSymbol: sym,
+      triggerSignal: 'test',
+      status: 'active',
+      totalFeesClaimedETH: 0,
+      lastChecked: Date.now(),
+      volume24h: 0,
+      snapshotHistory: [],
+    })
+    await Promise.all([
+      mgr.addToken(makeToken('A', '0xaaa')),
+      mgr.addToken(makeToken('B', '0xbbb')),
+      mgr.addToken(makeToken('C', '0xccc')),
+    ])
+    const tokens = await mgr.listTokens()
+    expect(tokens).toHaveLength(3)
+    // Cleanup
+    const fs = await import('node:fs/promises')
+    await fs.unlink(tmpFile).catch(() => {})
+  })
+})
