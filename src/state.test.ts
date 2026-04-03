@@ -117,3 +117,70 @@ describe('StateManager write mutex', () => {
     await fs.unlink(tmpFile).catch(() => {})
   })
 })
+
+describe('StateManager.isDeployedRecently', () => {
+  it('returns blocked when same symbol deployed within window', async () => {
+    const tmpFile = `data/state-recent-test-${Date.now()}.json`
+    const mgr = new StateManager(tmpFile)
+    const recentDeployedAt = Date.now() - 3 * 24 * 60 * 60 * 1000  // 3 days ago
+    await mgr.addToken({
+      address: '0xaaa' as `0x${string}`,
+      symbol: 'PEPE', name: 'Pepe', chainId: 8453,
+      deployedAt: recentDeployedAt,
+      txHash: '0x1' as `0x${string}`,
+      tokenAdmin: '0x0' as `0x${string}`,
+      trackedWalletLabel: 'test',
+      sourceChain: 'solana',
+      sourceTokenAddress: '0x0', sourceTokenSymbol: 'PEPE',
+      triggerSignal: 'test', status: 'active',
+      totalFeesClaimedETH: 0, lastChecked: Date.now(), volume24h: 0,
+      snapshotHistory: [],
+    })
+    const result = await mgr.isDeployedRecently('PEPE', 7)
+    expect(result.blocked).toBe(true)
+    expect(result.unblocksAt).toBeDefined()
+    await import('node:fs/promises').then(fs => fs.unlink(tmpFile).catch(() => {}))
+  })
+
+  it('returns not blocked when outside window', async () => {
+    const tmpFile = `data/state-recent-test2-${Date.now()}.json`
+    const mgr = new StateManager(tmpFile)
+    await mgr.addToken({
+      address: '0xaaa' as `0x${string}`,
+      symbol: 'PEPE', name: 'Pepe', chainId: 8453,
+      deployedAt: Date.now() - 10 * 24 * 60 * 60 * 1000,  // 10 days ago
+      txHash: '0x1' as `0x${string}`,
+      tokenAdmin: '0x0' as `0x${string}`,
+      trackedWalletLabel: 'test',
+      sourceChain: 'bsc',
+      sourceTokenAddress: '0x0', sourceTokenSymbol: 'PEPE',
+      triggerSignal: 'test', status: 'active',
+      totalFeesClaimedETH: 0, lastChecked: Date.now(), volume24h: 0,
+      snapshotHistory: [],
+    })
+    const result = await mgr.isDeployedRecently('PEPE', 7)
+    expect(result.blocked).toBe(false)
+    await import('node:fs/promises').then(fs => fs.unlink(tmpFile).catch(() => {}))
+  })
+
+  it('is case-insensitive for symbol matching', async () => {
+    const tmpFile = `data/state-recent-test3-${Date.now()}.json`
+    const mgr = new StateManager(tmpFile)
+    await mgr.addToken({
+      address: '0xaaa' as `0x${string}`,
+      symbol: 'PEPE', name: 'Pepe', chainId: 8453,
+      deployedAt: Date.now() - 1 * 24 * 60 * 60 * 1000,
+      txHash: '0x1' as `0x${string}`,
+      tokenAdmin: '0x0' as `0x${string}`,
+      trackedWalletLabel: 'test',
+      sourceChain: 'solana',
+      sourceTokenAddress: '0x0', sourceTokenSymbol: 'pepe',
+      triggerSignal: 'test', status: 'active',
+      totalFeesClaimedETH: 0, lastChecked: Date.now(), volume24h: 0,
+      snapshotHistory: [],
+    })
+    const result = await mgr.isDeployedRecently('pepe', 7)
+    expect(result.blocked).toBe(true)
+    await import('node:fs/promises').then(fs => fs.unlink(tmpFile).catch(() => {}))
+  })
+})

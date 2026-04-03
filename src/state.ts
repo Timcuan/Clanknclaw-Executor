@@ -66,6 +66,32 @@ export class StateManager {
     return deployedTokens.filter((t) => t.status === status)
   }
 
+  async isDeployedRecently(
+    symbol: string,
+    windowDays = 7,
+  ): Promise<{ blocked: boolean; reason?: string; unblocksAt?: string }> {
+    const { deployedTokens } = await this.read()
+    const windowMs = windowDays * 24 * 60 * 60 * 1000
+    const windowStart = Date.now() - windowMs
+
+    const match = deployedTokens.find(
+      (t) =>
+        t.symbol.toLowerCase() === symbol.toLowerCase() &&
+        t.deployedAt > windowStart,
+    )
+
+    if (!match) return { blocked: false }
+
+    const unblocksAtMs = match.deployedAt + windowMs
+    const daysAgo = Math.floor((Date.now() - match.deployedAt) / (24 * 60 * 60 * 1000))
+
+    return {
+      blocked: true,
+      reason: `$${symbol} deployed ${daysAgo}d ago on ${match.sourceChain} — within ${windowDays}d cooldown`,
+      unblocksAt: new Date(unblocksAtMs).toISOString(),
+    }
+  }
+
   async updateToken(address: Address, updates: Partial<DeployedToken>): Promise<void> {
     return this.withWriteLock(async () => {
       const data = await this.read()
