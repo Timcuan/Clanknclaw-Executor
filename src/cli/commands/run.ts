@@ -8,12 +8,13 @@ export async function runCli(agent: string, opts: { timeoutMinutes?: number } = 
     process.exit(2)
   }
 
-  const timeoutMs = (opts.timeoutMinutes ?? 5) * 60_000
+  const timeoutMinutes = opts.timeoutMinutes ?? 30
+  const timeoutMs = timeoutMinutes * 60_000
 
-  const spinner = ora(`Running ${agent} cycle (timeout: ${opts.timeoutMinutes ?? 5}min)...`).start()
+  const spinner = ora(`Running ${agent} cycle (timeout: ${timeoutMinutes}min)...`).start()
 
   const timeoutPromise = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error(`Agent run timed out after ${opts.timeoutMinutes ?? 5} minutes`)), timeoutMs)
+    setTimeout(() => reject(new Error(`Run timed out after ${timeoutMinutes} minutes`)), timeoutMs)
   )
 
   try {
@@ -22,6 +23,10 @@ export async function runCli(agent: string, opts: { timeoutMinutes?: number } = 
     spinner.succeed(`${agent} cycle complete`)
     console.log(result)
   } catch (err) {
+    if (err instanceof Error && err.message.includes('timed out')) {
+      spinner.fail(`[run] ${err.message}`)
+      process.exit(1)
+    }
     spinner.fail(`${agent} cycle failed: ${String(err)}`)
     process.exit(1)
   }

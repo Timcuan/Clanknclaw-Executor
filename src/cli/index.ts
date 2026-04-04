@@ -60,10 +60,10 @@ program
 program
   .command("run <agent>")
   .description("Run one cycle of screener or manager without cron")
-  .option("--timeout <minutes>", "Timeout in minutes (default: 5)", "5")
+  .option("--timeout <minutes>", "Timeout in minutes (default: 30)", "30")
   .action(async (agent: string, opts: { timeout?: string }) => {
     const { runCli } = await import("./commands/run.js");
-    await runCli(agent, { timeoutMinutes: Number.parseFloat(opts.timeout ?? "5") });
+    await runCli(agent, { timeoutMinutes: Number.parseFloat(opts.timeout ?? "30") });
   });
 
 // tokens subcommand
