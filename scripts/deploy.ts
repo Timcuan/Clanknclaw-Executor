@@ -29,10 +29,15 @@ async function run() {
     
     execSync(rsyncCmd, { stdio: 'inherit' })
 
-    // 3. Remote bun install and systemctl restart
-    console.log(chalk.yellow('🔄 Restarting executor service on VPS...'))
+    // 3. Remote preparation and systemctl restart
+    console.log(chalk.yellow('🔄 Preparing environment and restarting executor service on VPS...'))
     const sshCmd = `ssh -p ${VPS_CONFIG.port} -o StrictHostKeyChecking=no ${VPS_CONFIG.user}@${VPS_CONFIG.host} \
-      "cd ${VPS_CONFIG.dir} && ~/.bun/bin/bun install && \
+      "mkdir -p ${VPS_CONFIG.dir}/logs && \
+       cd ${VPS_CONFIG.dir} && \
+       /home/${VPS_CONFIG.user}/.bun/bin/bun install && \
+       sudo cp ops/systemd/executor.service /etc/systemd/system/executor.service && \
+       sudo systemctl daemon-reload && \
+       sudo systemctl enable executor && \
        sudo systemctl restart executor"`
     
     execSync(sshCmd, { stdio: 'inherit' })
