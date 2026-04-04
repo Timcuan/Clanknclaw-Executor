@@ -1,5 +1,28 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, test, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { rm } from 'node:fs/promises'
+import { buildRewardRecipients } from './deployer.js'
+
+describe('buildRewardRecipients', () => {
+  const ourWallet = '0x1111111111111111111111111111111111111111' as `0x${string}`
+  const otherWallet = '0x2222222222222222222222222222222222222222' as `0x${string}`
+
+  test('returns single entry when feeRecipient equals ourWallet', () => {
+    const result = buildRewardRecipients(ourWallet, ourWallet)
+    expect(result).toHaveLength(1)
+    expect(result[0].admin).toBe(ourWallet)
+    expect(result[0].recipient).toBe(ourWallet)
+    expect(result[0].bps).toBe(10000)
+    expect(result[0].token).toBe('Both')
+  })
+
+  test('returns single entry when feeRecipient differs — no 1bps split', () => {
+    const result = buildRewardRecipients(ourWallet, otherWallet)
+    expect(result).toHaveLength(1)
+    expect(result[0].admin).toBe(ourWallet)
+    expect(result[0].recipient).toBe(otherWallet)
+    expect(result[0].bps).toBe(10000)
+  })
+})
 
 const mockPinataFileResponse = { IpfsHash: 'QmImageHash123', PinSize: 1000, Timestamp: '...' }
 const mockPinataJsonResponse = { IpfsHash: 'QmMetaHash456', PinSize: 500, Timestamp: '...' }
@@ -103,7 +126,7 @@ describe('buildDeployConfig', () => {
     expect(config.tokenAdmin).toBe('0x9999999999999999999999999999999999999999')
   })
 
-  it('keeps OUR_WALLET as a reward recipient even when feeRecipient override is set', async () => {
+  it('sends fees to feeRecipient override with OUR_WALLET as admin (single entry)', async () => {
     process.env['OUR_WALLET'] = '0x9999999999999999999999999999999999999999'
     const { saveConfig } = await import('../config.js')
     const { buildDeployConfig } = await import('./deployer.js')
@@ -119,7 +142,9 @@ describe('buildDeployConfig', () => {
       imageUri: 'ipfs://QmImg',
     })
 
-    expect(config.rewards.recipients.some((recipient) => recipient.recipient === '0x9999999999999999999999999999999999999999')).toBe(true)
+    // Single entry — fees go to feeRecipient, admin is always OUR_WALLET
+    expect(config.rewards.recipients).toHaveLength(1)
+    expect(config.rewards.recipients[0]!.recipient).toBe('0x1111111111111111111111111111111111111111')
     expect(config.rewards.recipients.every((recipient) => recipient.admin === '0x9999999999999999999999999999999999999999')).toBe(true)
     expect(config.rewards.recipients.reduce((sum, recipient) => sum + recipient.bps, 0)).toBe(10000)
   })

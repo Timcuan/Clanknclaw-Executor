@@ -221,29 +221,12 @@ const DEFAULT_DYNAMIC_FEE_TEMPLATE = {
   decayFilterBps: 7500,
 } as const
 
-function buildRewardRecipients(ourWallet: Address, feeRecipient: Address): RewardRecipient[] {
-  if (feeRecipient.toLowerCase() === ourWallet.toLowerCase()) {
-    return [
-      {
-        admin: ourWallet,
-        recipient: ourWallet,
-        bps: 10000,
-        token: 'Both',
-      },
-    ]
-  }
-
+export function buildRewardRecipients(ourWallet: Address, feeRecipient: Address): RewardRecipient[] {
   return [
     {
-      admin: ourWallet,
-      recipient: ourWallet,
-      bps: 1,
-      token: 'Both',
-    },
-    {
-      admin: ourWallet,
-      recipient: feeRecipient,
-      bps: 9999,
+      admin: ourWallet,        // always us — retain right to update recipient
+      recipient: feeRecipient, // where fees go — defaults to ourWallet
+      bps: 10000,
       token: 'Both',
     },
   ]
