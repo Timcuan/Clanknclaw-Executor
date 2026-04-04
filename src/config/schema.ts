@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 export const ScreeningConfigSchema = z.object({
-  minVolume1h: z.number().default(10000),
-  minHolderCount: z.number().default(100),
+  minVolume1h: z.number().default(5000),
+  minSwaps1h: z.number().default(15),
+  minHolderCount: z.number().default(50),
   minTwitterEngagement: z.number().default(200),
   chains: z.array(z.enum(["solana", "bsc"])).default(["solana", "bsc"]),
 });
@@ -52,11 +53,11 @@ export const OperationsConfigSchema = z.object({
 });
 
 export const LlmConfigSchema = z.object({
-  screenerModel: z.string().default("openai/gpt-oss-120b"),
-  analysisModel: z.string().default("openai/gpt-oss-120b"),
-  deployModel: z.string().default("openai/gpt-oss-120b"),
-  managerModel: z.string().default("openai/gpt-oss-120b"),
-  lessonsModel: z.string().default("openai/gpt-oss-120b"),
+  screenerModel: z.string().default("google/gemini-flash-2.0-001"),
+  analysisModel: z.string().default("google/gemini-flash-2.0-001"),
+  deployModel: z.string().default("google/gemini-flash-2.0-001"),
+  managerModel: z.string().default("google/gemini-flash-2.0-001"),
+  lessonsModel: z.string().default("google/gemini-flash-2.0-001"),
   temperature: z.number().min(0).max(1).default(0.2),
   screenerMaxTokens: z.number().int().positive().default(1500),
   analysisMaxTokens: z.number().int().positive().default(800),

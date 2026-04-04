@@ -3,6 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, validateEnv } from "./config.js";
+import {
+  ScreeningConfigSchema,
+  LlmConfigSchema,
+} from "./config/schema.js";
 
 const tempDirs: string[] = [];
 
@@ -79,6 +83,30 @@ describe("loadConfig", () => {
     const config = await loadConfig({}, { rootDir });
     expect(config.screening.minVolume1h).toBe(12345);
     expect(config.operations.notificationLevel).toBe("silent");
+  });
+});
+
+describe("ScreeningConfigSchema defaults", () => {
+  it("minVolume1h defaults to 5000", () => {
+    const c = ScreeningConfigSchema.parse({});
+    expect(c.minVolume1h).toBe(5000);
+  });
+
+  it("minSwaps1h defaults to 15", () => {
+    const c = ScreeningConfigSchema.parse({});
+    expect(c.minSwaps1h).toBe(15);
+  });
+
+  it("minHolderCount defaults to 50", () => {
+    const c = ScreeningConfigSchema.parse({});
+    expect(c.minHolderCount).toBe(50);
+  });
+});
+
+describe("LlmConfigSchema defaults", () => {
+  it("screenerModel defaults to gemini-flash-2.0", () => {
+    const c = LlmConfigSchema.parse({});
+    expect(c.screenerModel).toBe("google/gemini-flash-2.0-001");
   });
 });
 

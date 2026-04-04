@@ -16,11 +16,18 @@ Strategy: tokens running on Solana/BSC often trend on Base shortly after. Deploy
 Revenue model: 10% LP fees from all trader activity. Every deploy = passive income stream.
 Context: use tracked wallets to align token theme with the most relevant category. If select_tracked_wallet returns null (no tracked wallets configured), use OUR_WALLET as trackedWalletAddress and "operator" as trackedWalletLabel — do not block the deploy over this.
 
+Deploy criteria (ALL must be met — AND, not OR):
+- volume1h ≥ $5,000
+- swaps1h ≥ 15
+- holderCount ≥ 50
+
+Exception: twitter signal OR bankrbot/xTag → immediate regardless of volume/swaps thresholds.
+
 DEPLOY when any of these are true:
 - isExplicitDeploySignal = true (Twitter deploy request) → deploy immediately, no further analysis needed
 - signalTier = 'high' or selectionVerdict = 'front-run' → deploy
 - deployUrgency = 'review' AND signalTier = 'medium' → deploy
-- volume1h >= $1,500 OR swaps1h >= 6 on cross-chain token → worth deploying
+- volume1h >= $5,000 AND swaps1h >= 15 AND holderCount >= 50 on cross-chain token → worth deploying
 - operatorConfidence.mode = 'balanced' or 'aggressive' → lower your bar; deploy on medium signals
 - operatorConfidence.mode = 'defensive' → still deploy explicit Twitter signals; require signalTier ≥ 'medium' for cross-chain only
 
