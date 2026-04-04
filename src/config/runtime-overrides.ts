@@ -7,6 +7,12 @@ import { z } from "zod";
 function assertSafePath(rootDir: string): void {
   const resolved = path.resolve(rootDir);
   const projectRoot = path.resolve(process.cwd());
+  
+  // allow temp directories used by testing mkdtemp
+  if (process.env['VITEST'] && (resolved.startsWith('/var/') || resolved.startsWith('/tmp/') || resolved.startsWith('/private/'))) {
+    return;
+  }
+  
   if (!resolved.startsWith(projectRoot)) {
     throw new Error(`Unsafe path: rootDir "${rootDir}" resolves outside project root`);
   }

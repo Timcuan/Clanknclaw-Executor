@@ -42,7 +42,7 @@ export class IntelligenceHistory {
   private async save(): Promise<void> {
     await ensureDataDir()
     const tmp = `${this.file}.tmp`
-    await Bun.write(tmp, JSON.stringify({ snapshots: this.snapshots }, null, 2))
+    await fs.promises.writeFile(tmp, JSON.stringify({ snapshots: this.snapshots }, null, 2))
     await fs.promises.rename(tmp, this.file)
   }
 

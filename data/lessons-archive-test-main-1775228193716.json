@@ -1,0 +1,32 @@
+{
+  "lessons": [
+    {
+      "id": "1",
+      "outcome": "dead",
+      "content": "old lesson",
+      "createdAt": 1772204193716,
+      "pinned": false,
+      "role": "GENERAL",
+      "confidence": 0.5
+    },
+    {
+      "id": "2",
+      "outcome": "profitable",
+      "content": "recent lesson",
+      "createdAt": 1775228193717,
+      "pinned": false,
+      "role": "GENERAL",
+      "confidence": 0.8
+    },
+    {
+      "id": "3",
+      "outcome": "profitable",
+      "content": "pinned old lesson",
+      "createdAt": 1771772193717,
+      "pinned": true,
+      "role": "GENERAL",
+      "confidence": 0.9
+    }
+  ],
+  "thresholdHistory": []
+}

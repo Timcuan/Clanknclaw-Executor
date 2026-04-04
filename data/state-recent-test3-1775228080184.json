@@ -1,0 +1,23 @@
+{
+  "deployedTokens": [
+    {
+      "address": "0xaaa",
+      "symbol": "PEPE",
+      "name": "Pepe",
+      "chainId": 8453,
+      "deployedAt": 1775141680184,
+      "txHash": "0x1",
+      "tokenAdmin": "0x0",
+      "trackedWalletLabel": "test",
+      "sourceChain": "solana",
+      "sourceTokenAddress": "0x0",
+      "sourceTokenSymbol": "pepe",
+      "triggerSignal": "test",
+      "status": "active",
+      "totalFeesClaimedETH": 0,
+      "lastChecked": 1775228080184,
+      "volume24h": 0,
+      "snapshotHistory": []
+    }
+  ]
+}

@@ -8,8 +8,8 @@
       "address": "So11111111111111111111111111111111111111111",
       "chain": "solana",
       "summary": "approved SOLA for review",
-      "id": "decision-1775221869187-cusnxw",
-      "createdAt": 1775221869187
+      "id": "decision-1775279909178-q0g45o",
+      "createdAt": 1775279909178
     },
     {
       "decision": "reject",
@@ -19,8 +19,8 @@
       "address": "So22222222222222222222222222222222222222222",
       "chain": "solana",
       "summary": "rejected COPY",
-      "id": "decision-1775221869188-7d9b3m",
-      "createdAt": 1775221869188
+      "id": "decision-1775279909184-1yfu9t",
+      "createdAt": 1775279909184
     }
   ]
 }

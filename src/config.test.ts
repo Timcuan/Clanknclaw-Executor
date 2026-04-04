@@ -117,7 +117,7 @@ describe("validateEnv", () => {
 
   it("passes when all required env vars present", () => {
     const env = {
-      PRIVATE_KEY: "0xabc",
+      PRIVATE_KEY: "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       OUR_WALLET: "0xdef",
       ALCHEMY_RPC: "https://rpc",
       OPENROUTER_API_KEY: "sk-or-test",
@@ -130,7 +130,7 @@ describe("validateEnv", () => {
 
   it("passes when Telegram env vars are omitted", () => {
     const env = {
-      PRIVATE_KEY: "0xabc",
+      PRIVATE_KEY: "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       OUR_WALLET: "0xdef",
       ALCHEMY_RPC: "https://rpc",
       OPENROUTER_API_KEY: "sk-or-test",

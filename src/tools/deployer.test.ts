@@ -9,18 +9,18 @@ describe('buildRewardRecipients', () => {
   test('returns single entry when feeRecipient equals ourWallet', () => {
     const result = buildRewardRecipients(ourWallet, ourWallet)
     expect(result).toHaveLength(1)
-    expect(result[0].admin).toBe(ourWallet)
-    expect(result[0].recipient).toBe(ourWallet)
-    expect(result[0].bps).toBe(10000)
-    expect(result[0].token).toBe('Both')
+    expect(result[0]!.admin).toBe(ourWallet)
+    expect(result[0]!.recipient).toBe(ourWallet)
+    expect(result[0]!.bps).toBe(10000)
+    expect(result[0]!.token).toBe('Both')
   })
 
   test('returns single entry when feeRecipient differs — no 1bps split', () => {
     const result = buildRewardRecipients(ourWallet, otherWallet)
     expect(result).toHaveLength(1)
-    expect(result[0].admin).toBe(ourWallet)
-    expect(result[0].recipient).toBe(otherWallet)
-    expect(result[0].bps).toBe(10000)
+    expect(result[0]!.admin).toBe(ourWallet)
+    expect(result[0]!.recipient).toBe(otherWallet)
+    expect(result[0]!.bps).toBe(10000)
   })
 })
 

@@ -77,10 +77,10 @@ describe('deployer wallet overrides', () => {
     }
     expect(config.fees.clankerFee).toBe(1000)
     expect(config.fees.pairedFee).toBe(1000)
-    expect(config.rewards.recipients.every((recipient) => recipient.admin === '0x9999999999999999999999999999999999999999')).toBe(true)
-    expect(config.rewards.recipients.some((recipient) => recipient.recipient === '0x9999999999999999999999999999999999999999')).toBe(true)
-    expect(config.rewards.recipients.some((recipient) => recipient.recipient === '0x2222222222222222222222222222222222222222')).toBe(true)
-    expect(config.rewards.recipients.reduce((sum, recipient) => sum + recipient.bps, 0)).toBe(10000)
+    expect(config.rewards.recipients).toHaveLength(1)
+    expect(config.rewards.recipients[0]!.admin).toBe('0x9999999999999999999999999999999999999999')
+    expect(config.rewards.recipients[0]!.recipient).toBe('0x2222222222222222222222222222222222222222')
+    expect(config.rewards.recipients[0]!.bps).toBe(10000)
   })
 
   it('buildDeployConfig maps dynamic fee percentages into clanker dynamic fee fields', async () => {

@@ -70,7 +70,7 @@ export async function saveConfig(section: RuntimeConfigSection, data: Record<str
     const next: RuntimeOverrides = { ...current, [section]: data };
     const filePath = path.join(process.cwd(), "user-config.json");
     const tmp = `${filePath}.tmp`;
-    await Bun.write(tmp, JSON.stringify(next, null, 2));
+    await fs.promises.writeFile(tmp, JSON.stringify(next, null, 2));
     await fs.promises.rename(tmp, filePath);
     _config = null; // invalidate cache after write
   });

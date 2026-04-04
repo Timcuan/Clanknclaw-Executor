@@ -1,0 +1,14 @@
+{
+  "lessons": [
+    {
+      "id": "to-archive",
+      "outcome": "dead",
+      "content": "new old lesson",
+      "createdAt": 1772204193719,
+      "pinned": false,
+      "role": "GENERAL",
+      "confidence": 0.4
+    }
+  ],
+  "thresholdHistory": []
+}

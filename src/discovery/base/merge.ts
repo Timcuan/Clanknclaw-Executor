@@ -59,8 +59,8 @@ export function mergeCandidates(existing: TrendingToken, incoming: TrendingToken
     themeTags: Array.from(new Set([...(existing.themeTags ?? []), ...(incoming.themeTags ?? [])])),
     originEvidence: Array.from(new Set([...(existing.originEvidence ?? []), ...(incoming.originEvidence ?? [])])),
     // String fields: prefer newer, fall back to older
-    signalTier: newer.signalTier ?? older.signalTier,
-    deployUrgency: newer.deployUrgency ?? older.deployUrgency,
+    ...(older.signalTier && !newer.signalTier ? { signalTier: older.signalTier } : {}),
+    ...(older.deployUrgency && !newer.deployUrgency ? { deployUrgency: older.deployUrgency } : {}),
   }
 }
 

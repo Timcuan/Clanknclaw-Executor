@@ -1,0 +1,14 @@
+{
+  "lessons": [
+    {
+      "id": "1",
+      "outcome": "profitable",
+      "content": "very old pinned",
+      "createdAt": 1766588193719,
+      "pinned": true,
+      "role": "GENERAL",
+      "confidence": 0.95
+    }
+  ],
+  "thresholdHistory": []
+}
