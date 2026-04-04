@@ -1,5 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { loadBaseThresholdsPolicy } from "./config/domains/base-thresholds.js";
-import { loadRuntimeOverrides, saveRuntimeOverrideSection } from "./config/runtime-overrides.js";
+import { loadRuntimeOverrides, type RuntimeOverrides } from "./config/runtime-overrides.js";
 import { UserConfigSchema, type UserConfig } from "./config/schema.js";
 import { loadSecrets } from "./config/secrets.js";
 
@@ -59,7 +61,18 @@ export async function getConfig(): Promise<UserConfig> {
   return _config;
 }
 
+let _saveQueue: Promise<void> = Promise.resolve();
+
 export async function saveConfig(section: RuntimeConfigSection, data: Record<string, unknown>): Promise<void> {
-  await saveRuntimeOverrideSection(section, data);
-  _config = null; // bust cache so next getConfig() reads fresh values
+  _saveQueue = _saveQueue.then(async () => {
+    _config = null; // invalidate cache before read
+    const current = await loadRuntimeOverrides();
+    const next: RuntimeOverrides = { ...current, [section]: data };
+    const filePath = path.join(process.cwd(), "user-config.json");
+    const tmp = `${filePath}.tmp`;
+    await Bun.write(tmp, JSON.stringify(next, null, 2));
+    await fs.promises.rename(tmp, filePath);
+    _config = null; // invalidate cache after write
+  });
+  return _saveQueue;
 }
