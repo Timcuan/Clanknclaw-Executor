@@ -18,7 +18,7 @@ describe('runManagerCycle', () => {
     expect(runAgent).toHaveBeenCalledWith(expect.objectContaining({
       role: 'MANAGER',
       userMessage: expect.stringContaining('manager cycle'),
-      model: 'google/gemini-2.0-flash-001',
+      model: 'google/gemini-flash-2.0-001',
     }))
     expect(result).toContain('Manager cycle complete')
   })

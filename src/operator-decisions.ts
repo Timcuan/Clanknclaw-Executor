@@ -63,7 +63,11 @@ export class OperatorDecisionStore {
 
   async getRecent(limit = 5): Promise<OperatorDecisionRecord[]> {
     const store = await this.read()
-    return [...store.decisions].sort((a, b) => b.createdAt - a.createdAt).slice(0, limit)
+    return store.decisions
+      .map((d, i) => ({ d, i }))
+      .sort((a, b) => b.d.createdAt - a.d.createdAt || b.i - a.i)
+      .slice(0, limit)
+      .map(({ d }) => d)
   }
 }
 

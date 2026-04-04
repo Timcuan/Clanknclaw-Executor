@@ -1,4 +1,7 @@
 import {
+  type Address,
+  type PublicClient,
+  type WalletClient,
   createPublicClient,
   createWalletClient,
   fallback,
@@ -62,13 +65,13 @@ export function getCanonicalOurWallet(): Address {
   return addr;
 }
 
-export function getPublicClient() {
-  return createPublicClient({ chain: base, transport: buildTransport() });
+export function getPublicClient(): PublicClient {
+  return createPublicClient({ chain: base, transport: buildTransport() }) as PublicClient;
 }
 
-export function getWalletClient() {
+export function getWalletClient(): WalletClient {
   const account = privateKeyToAccount(getActivePrivateKey());
-  return createWalletClient({ account, chain: base, transport: buildTransport() });
+  return createWalletClient({ account, chain: base, transport: buildTransport() }) as WalletClient;
 }
 
 export async function getEthBalance(address: Address): Promise<string> {

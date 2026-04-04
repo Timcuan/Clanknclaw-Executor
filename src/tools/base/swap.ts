@@ -56,8 +56,9 @@ export async function swapEthForToken(
     ? BigInt(Math.floor(options.maxPriorityFeeGwei * 1e9))
     : undefined;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return walletClient.writeContract({
-    ...request,
+    ...(request as any),
     maxPriorityFeePerGas: priorityFee,
   });
 }
