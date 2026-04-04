@@ -228,7 +228,7 @@ function applyGmgnFilters(
 
 export async function fetchGmgnTrending(
   chain: "sol" | "bsc",
-  interval: "1h",
+  interval: "1h" | "6h",
   opts?: { minVolume?: number; minHolderCount?: number },
 ): Promise<TrendingToken[]> {
   // Respect backoff from prior 403/429
@@ -317,6 +317,39 @@ function processGmgnData(
   const ttl = getCacheTtl(tokens[0] ?? {});
   setCachedSource(cacheKey, tokens, ttl);
   return applyGmgnFilters(tokens, opts);
+}
+
+export function mergeMultiIntervalCandidates(
+  tokens1h: TrendingToken[],
+  tokens6h: TrendingToken[],
+): TrendingToken[] {
+  const map = new Map<string, TrendingToken>();
+
+  for (const t of tokens1h) {
+    map.set(`${t.chain}:${t.address.toLowerCase()}`, t);
+  }
+
+  for (const t of tokens6h) {
+    const key = `${t.chain}:${t.address.toLowerCase()}`;
+    const existing = map.get(key);
+    if (existing) {
+      map.set(key, { ...existing, multiInterval: true });
+    }
+    // Do not add 6h-only tokens — they are lower priority
+  }
+
+  return Array.from(map.values());
+}
+
+export async function fetchGmgnTrendingMultiInterval(
+  chain: "sol" | "bsc",
+  opts: { minVolume?: number; minHolderCount?: number } = {},
+): Promise<TrendingToken[]> {
+  const [tokens1h, tokens6h] = await Promise.all([
+    fetchGmgnTrending(chain, "1h", opts),
+    fetchGmgnTrending(chain, "6h", opts),
+  ]);
+  return mergeMultiIntervalCandidates(tokens1h, tokens6h);
 }
 
 export async function fetchGmgnTokenData(

@@ -14,6 +14,26 @@ describe('adaptive cache TTL', () => {
   })
 })
 
+describe('6h interval fetch', () => {
+  it('tokens in both 1h and 6h get multiInterval flag', async () => {
+    const { mergeMultiIntervalCandidates } = await import('./screening.js')
+    const token1h = { chain: 'solana', address: '0xaaa', symbol: 'X', volume1h: 6000, swaps1h: 20, holderCount: 60, marketCap: 50000, priceChange1h: 5, name: 'X', source: 'gmgn' } as const
+    const token6h = { ...token1h }
+    const merged = mergeMultiIntervalCandidates([token1h], [token6h])
+    expect(merged[0]!.multiInterval).toBe(true)
+  })
+
+  it('6h-only tokens are excluded from merged result', async () => {
+    const { mergeMultiIntervalCandidates } = await import('./screening.js')
+    const token1h = { chain: 'solana', address: '0xaaa', symbol: 'A', volume1h: 6000, swaps1h: 20, holderCount: 60, marketCap: 50000, priceChange1h: 5, name: 'A', source: 'gmgn' } as const
+    const token6hOnly = { chain: 'solana', address: '0xbbb', symbol: 'B', volume1h: 3000, swaps1h: 10, holderCount: 30, marketCap: 20000, priceChange1h: 1, name: 'B', source: 'gmgn' } as const
+    const merged = mergeMultiIntervalCandidates([token1h], [token6hOnly])
+    expect(merged).toHaveLength(1)
+    expect(merged[0]!.address).toBe('0xaaa')
+    expect(merged[0]!.multiInterval).toBeUndefined()
+  })
+})
+
 const mockGmgnResponse = {
   code: 0,
   msg: 'success',

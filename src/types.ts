@@ -82,6 +82,7 @@ export interface TrendingToken {
   metaAlignmentScore?: number;
   frontrunStrength?: number;
   crowdingRisk?: number;
+  multiInterval?: boolean;  // true if token appeared in both 1h and 6h GMGN trending
   copycatReady?: boolean;
   copycatRationale?: string;
   imageUrl?: string | undefined;
