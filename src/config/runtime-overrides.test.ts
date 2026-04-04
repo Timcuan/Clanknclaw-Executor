@@ -1,10 +1,12 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, test } from "vitest";
 import {
   assertRuntimeOverrideKey,
   loadRuntimeOverrides,
+  loadRuntimeOverridesSync,
+  RuntimeOverridesSchema,
 } from "./runtime-overrides.js";
 
 const tempDirs: string[] = [];
@@ -50,5 +52,21 @@ describe("assertRuntimeOverrideKey", () => {
 
   it("allows runtime operation keys", () => {
     expect(() => assertRuntimeOverrideKey("operations.notificationLevel")).not.toThrow();
+  });
+});
+
+describe("runtime-overrides path safety", () => {
+  test("rejects rootDir that escapes project root", () => {
+    expect(() => loadRuntimeOverridesSync("/../../../etc")).toThrow(/path/i);
+  });
+});
+
+describe("fee validation", () => {
+  test("rejects dynamic fee config where min > max", () => {
+    expect(() =>
+      RuntimeOverridesSchema.parse({
+        deployment: { fees: { type: "dynamic", minFeePercent: 8, maxFeePercent: 3 } },
+      })
+    ).toThrow();
   });
 });

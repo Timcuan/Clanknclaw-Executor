@@ -1,7 +1,16 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import path from "node:path";
 import { z } from "zod";
+
+function assertSafePath(rootDir: string): void {
+  const resolved = path.resolve(rootDir);
+  const projectRoot = path.resolve(process.cwd());
+  if (!resolved.startsWith(projectRoot)) {
+    throw new Error(`Unsafe path: rootDir "${rootDir}" resolves outside project root`);
+  }
+}
 
 const StaticFeesOverrideSchema = z.object({
   type: z.literal("static"),
@@ -9,11 +18,15 @@ const StaticFeesOverrideSchema = z.object({
   pairedFeePercent: z.number().min(0).max(100),
 });
 
-const DynamicFeesOverrideSchema = z.object({
-  type: z.literal("dynamic"),
-  minFeePercent: z.number().min(1).max(10),
-  maxFeePercent: z.number().min(1).max(10),
-});
+const DynamicFeesOverrideSchema = z
+  .object({
+    type: z.literal("dynamic"),
+    minFeePercent: z.number().min(1).max(10),
+    maxFeePercent: z.number().min(1).max(10),
+  })
+  .refine((d) => d.minFeePercent <= d.maxFeePercent, {
+    message: "minFeePercent must be ≤ maxFeePercent",
+  });
 
 const PartialDeploymentConfigSchema = z.object({
   minEthReserve: z.number().optional(),
@@ -95,9 +108,10 @@ export async function loadRuntimeOverrides(rootDir = process.cwd()): Promise<Run
 }
 
 export function loadRuntimeOverridesSync(rootDir = process.cwd()): RuntimeOverrides {
-  const path = join(rootDir, "user-config.json");
-  if (!existsSync(path)) return {};
-  const raw = readFileSync(path, "utf-8");
+  assertSafePath(rootDir);
+  const filePath = join(rootDir, "user-config.json");
+  if (!existsSync(filePath)) return {};
+  const raw = readFileSync(filePath, "utf-8");
   return RuntimeOverridesSchema.parse(JSON.parse(raw) as unknown);
 }
 
