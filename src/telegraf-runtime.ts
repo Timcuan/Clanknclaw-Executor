@@ -78,7 +78,7 @@ export async function patchTelegrafRuntime(): Promise<void> {
     const clientModule = require(clientModulePath) as { default?: ApiClientCtor }
     const ApiClient = clientModule.default as ApiClientCtor | undefined
     if (ApiClient && wrapTelegrafApiClient(ApiClient)) {
-      log.debug({ telegrafVersion }, 'Applied Telegraf runtime patch')
+      log.info(`[telegram] Telegraf patched successfully, version: ${telegrafVersion}`)
     }
     telegrafPatched = true
   } catch (err) {
