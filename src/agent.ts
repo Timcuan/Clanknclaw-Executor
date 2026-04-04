@@ -27,6 +27,43 @@ const ROLE_TOOLS = {
   GENERAL: [...SCREENER_TOOLS, ...GENERAL_TOOLS],
 }
 
+export class ToolCallTracker {
+  private counts = new Map<string, number>()
+  private total = 0
+
+  private readonly perToolLimits: Record<string, number> = {
+    search_twitter: 3,
+    fetch_trending_tokens: 3,
+    get_token_data: 5,
+    get_copycat_candidates: 2,
+    get_base_flow: 2,
+  }
+
+  private readonly totalBudgets: Record<string, number> = {
+    SCREENER: 20,
+    MANAGER: 15,
+    GENERAL: 25,
+  }
+
+  check(toolName: string, role: string): { allowed: boolean; message?: string } {
+    const count = this.counts.get(toolName) ?? 0
+    const limit = this.perToolLimits[toolName]
+    if (limit !== undefined && count >= limit) {
+      return { allowed: false, message: `Tool ${toolName} limit reached for this run (${count}/${limit})` }
+    }
+    const budget = this.totalBudgets[role] ?? 25
+    if (this.total >= budget) {
+      return { allowed: false, message: `Total tool call budget reached for this run (${this.total}/${budget})` }
+    }
+    return { allowed: true }
+  }
+
+  record(toolName: string): void {
+    this.counts.set(toolName, (this.counts.get(toolName) ?? 0) + 1)
+    this.total++
+  }
+}
+
 function getClient(): OpenAI {
   return new OpenAI({
     baseURL: 'https://openrouter.ai/api/v1',
@@ -113,6 +150,7 @@ PLEASE PRESENT A PROPOSAL TO THE USER BASED ON THIS DATA.`,
 
   messages.push({ role: 'user', content: userMessage })
 
+  const tracker = new ToolCallTracker()
   const MAX_STEPS = maxStepsByRole[role]
   for (let step = 0; step < MAX_STEPS; step++) {
     log.debug({ role, step, model: selectedModel }, 'Agent step')
@@ -195,6 +233,18 @@ PLEASE PRESENT A PROPOSAL TO THE USER BASED ON THIS DATA.`,
         })
         continue
       }
+
+      const rateCheck = tracker.check(toolName, role)
+      if (!rateCheck.allowed) {
+        log.warn({ tool: toolName, message: rateCheck.message }, 'Tool call rate limited')
+        messages.push({
+          role: 'tool',
+          tool_call_id: toolCall.id,
+          content: JSON.stringify({ error: 'rate_limit', message: rateCheck.message }),
+        })
+        continue
+      }
+      tracker.record(toolName)
 
       log.info({ tool: toolName, args: toolArgs }, 'Tool call')
 
