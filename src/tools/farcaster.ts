@@ -96,7 +96,20 @@ function castToTrendingToken(cast: FarcasterCast, params: DeploymentParameters |
   // Farcaster signals are high-intent for Clanker/Bankr
   const syntheticMomentum = 5000 
   
-  return {
+  const lower = cast.text.toLowerCase()
+  const themeTags = ['farcaster', 'deploy', 'mentions']
+  let xSignalSource: 'clanker' | 'bankr' | undefined = undefined
+
+  if (lower.includes('clanker') || lower.includes('@clanker')) {
+    themeTags.push('clanker', 'x_tag_clanker')
+    xSignalSource = 'clanker'
+  }
+  if (lower.includes('bankr') || lower.includes('@bankr')) {
+    themeTags.push('bankr', 'bankrbot', 'x_tag_bankr')
+    xSignalSource = 'bankr'
+  }
+
+  const token: TrendingToken = {
     chain: 'base',
     address: `farcaster:${cast.hash}`,
     symbol,
@@ -108,11 +121,17 @@ function castToTrendingToken(cast: FarcasterCast, params: DeploymentParameters |
     holderCount: 0,
     marketCap: 0,
     priceChange1h: 0,
-    source: 'twitter', // Keep as twitter source type for legacy reasons
+    source: 'twitter', // Treated as high-intent social
     isExplicitDeploySignal: true,
     signalTimestamp: cast.timestamp,
-    themeTags: ['farcaster', 'deploy', 'mentions'],
+    themeTags: Array.from(new Set(themeTags)),
   }
+
+  if (xSignalSource) {
+    token.xSignalSource = xSignalSource
+  }
+
+  return token
 }
 
 export async function fetchFarcasterDeploySignals(): Promise<TrendingToken[]> {
