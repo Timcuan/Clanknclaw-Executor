@@ -1,5 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
+describe('adaptive cache TTL', () => {
+  it('pumping token uses 15s TTL', async () => {
+    const { getCacheTtl } = await import('./screening.js')
+    const pumpingToken = { priceChange1h: 30, swaps1h: 60 }
+    expect(getCacheTtl(pumpingToken)).toBe(15_000)
+  })
+
+  it('normal token uses 30s TTL', async () => {
+    const { getCacheTtl } = await import('./screening.js')
+    const normalToken = { priceChange1h: 5, swaps1h: 10 }
+    expect(getCacheTtl(normalToken)).toBe(30_000)
+  })
+})
+
 const mockGmgnResponse = {
   code: 0,
   msg: 'success',

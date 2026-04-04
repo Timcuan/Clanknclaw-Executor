@@ -25,10 +25,16 @@ function getCachedSource(key: string): TrendingToken[] | null {
   return cached.data;
 }
 
-function setCachedSource(key: string, data: TrendingToken[]): TrendingToken[] {
+export function getCacheTtl(token: { priceChange1h?: number; swaps1h?: number }): number {
+  const isPumping = (token.priceChange1h ?? 0) > 20 || (token.swaps1h ?? 0) > 50;
+  return isPumping ? 15_000 : 30_000;
+}
+
+function setCachedSource(key: string, data: TrendingToken[], ttl?: number): TrendingToken[] {
   const prefix = key.split(":")[0] ?? "dex-token";
+  const defaultTtl = SOURCE_CACHE_TTL_MS[prefix] ?? 20_000;
   sourceCache.set(key, {
-    expiresAt: Date.now() + (SOURCE_CACHE_TTL_MS[prefix] ?? 20_000),
+    expiresAt: Date.now() + (ttl ?? defaultTtl),
     data,
   });
   return data;
@@ -308,7 +314,8 @@ function processGmgnData(
   }));
 
   sourceHealth.markSuccess("gmgn");
-  setCachedSource(cacheKey, tokens);
+  const ttl = getCacheTtl(tokens[0] ?? {});
+  setCachedSource(cacheKey, tokens, ttl);
   return applyGmgnFilters(tokens, opts);
 }
 
