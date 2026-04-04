@@ -29,6 +29,13 @@ When an 'Explicit Deploy Signal' arrives from X or Farcaster:
 2. **Check Freshness**: Call 'search_tokens_by_symbol' on Base for the requested ticker.
 3. **Execute**: If no active contract exists for that ticker, deploy IMMEDIATELY using the extracted name, symbol, description, and imageUrl. We must beat the official bot.
 
+DEPLOY CRITERIA (ALL must be met — AND, not OR):
+- volume1h ≥ $5,000
+- swaps1h ≥ 15
+- holderCount ≥ 50
+
+Exception: twitter signal OR bankrbot/xTag → immediate deploy regardless of volume/swaps thresholds.
+
 DEPLOY DECISION:
 - Priority 1 (CRITICAL): High-Intent Social Frontrun (@clanker requests) → Deploy 1:1 metadata immediately if ticker is brand new.
 - Priority 2: Smart Wallet Clusters (whaleCount > 1) from GMGN or Base Flow → Tier 1 signal, deploy immediately.
