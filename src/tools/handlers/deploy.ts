@@ -217,6 +217,35 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
     }
   },
 
+  async check_deploy_history(args) {
+    const symbol = args['sourceSymbol'] as string
+    if (!symbol) throw new Error('sourceSymbol is required')
+
+    // Cross-chain recent deploy check (7-day window)
+    const recentCheck = await state.isDeployedRecently(symbol, 7)
+
+    // Full history for this symbol
+    const history = await state.listTokens()
+    const filtered = history.filter(
+      (t) =>
+        t.symbol.toLowerCase() === symbol.toLowerCase() ||
+        t.sourceTokenSymbol?.toLowerCase() === symbol.toLowerCase(),
+    )
+
+    return {
+      blocked: recentCheck.blocked,
+      reason: recentCheck.reason,
+      unblocksAt: recentCheck.unblocksAt,
+      history: filtered.map((t) => ({
+        address: t.address,
+        sourceChain: t.sourceChain,
+        deployedAt: t.deployedAt,
+        status: t.status,
+        totalFeesClaimedETH: t.totalFeesClaimedETH,
+      })),
+    }
+  },
+
   async batch_get_active_metadata() {
     const activeTokens = await state.listTokens('active')
     if (activeTokens.length === 0) return []
