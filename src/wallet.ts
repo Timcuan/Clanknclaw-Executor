@@ -1,5 +1,5 @@
 import type { Address, PublicClient, WalletClient } from "viem";
-import { createPublicClient, createWalletClient, fallback, formatEther, http } from "viem";
+import { createPublicClient, createWalletClient, fallback, formatEther, http, isAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { z } from "zod";
@@ -52,7 +52,8 @@ export function getSignerWallet(): Address {
 export function getCanonicalOurWallet(): Address {
   const addr = process.env["OUR_WALLET"];
   if (!addr) throw new Error("OUR_WALLET not set");
-  return addr as Address;
+  if (!isAddress(addr)) throw new Error(`Invalid wallet address: ${addr}`);
+  return addr;
 }
 
 export function getPublicClient(): PublicClient {
@@ -66,8 +67,16 @@ export function getWalletClient(): WalletClient {
 
 export async function getEthBalance(address: Address): Promise<string> {
   const client = getPublicClient();
-  const balance = await client.getBalance({ address });
-  return formatEther(balance);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const balance = await client.getBalance({ address });
+      return formatEther(balance);
+    } catch (err) {
+      if (attempt === 2) throw err;
+      await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+    }
+  }
+  throw new Error("unreachable");
 }
 
 export async function getEthUsdPrice(): Promise<number | null> {
