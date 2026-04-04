@@ -39,13 +39,13 @@ const {
   }),
   mockGetSourceHealth: vi.fn(() => ({
     gmgn: { source: 'gmgn', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-    nitter: { source: 'nitter', status: 'degraded', lastAttemptAt: null, lastSuccessAt: null, lastError: 'api down', consecutiveFailures: 1, nextRetryAt: null },
+    twitter: { source: 'twitter', status: 'degraded', lastAttemptAt: null, lastSuccessAt: null, lastError: 'api down', consecutiveFailures: 1, nextRetryAt: null },
     farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     zora: { source: 'zora', status: 'idle', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
   })),
   mockBuildEventFeed: vi.fn().mockResolvedValue([
-    { id: 'evt-1', kind: 'source', title: 'nitter degraded', detail: 'api down', timestamp: 100 },
+    { id: 'evt-1', kind: 'source', title: 'twitter degraded', detail: 'api down', timestamp: 100 },
   ]),
   mockBuildDiscoverySnapshot: vi.fn().mockResolvedValue({
     base: {
@@ -142,7 +142,7 @@ describe('system snapshot state', () => {
         }),
         telegram: expect.objectContaining({ status: 'ready' }),
         sources: expect.objectContaining({
-          nitter: expect.objectContaining({ status: 'degraded' }),
+          twitter: expect.objectContaining({ status: 'degraded' }),
         }),
         agentControl: expect.objectContaining({
           agents: expect.objectContaining({

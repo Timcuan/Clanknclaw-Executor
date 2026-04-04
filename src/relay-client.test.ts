@@ -32,7 +32,7 @@ describe("relay client", () => {
         collector: "cloudflare-relay",
         sourceHealth: {
           gmgn: "degraded",
-          nitter: "healthy",
+          twitter: "healthy",
           farcaster: "idle",
         },
         candidates: [
@@ -83,7 +83,7 @@ describe("relay client", () => {
         generatedAt: Date.now(),
         expiresAt: Date.now() + 300_000,
         collector: "relay",
-        sourceHealth: { gmgn: "healthy", nitter: "healthy", farcaster: "idle" },
+        sourceHealth: { gmgn: "healthy", twitter: "healthy", farcaster: "idle" },
         candidates: [
           {
             chain: "base",
@@ -123,7 +123,7 @@ describe("relay client", () => {
         collector: "cloudflare-relay",
         sourceHealth: {
           gmgn: "healthy",
-          nitter: "healthy",
+          twitter: "healthy",
           farcaster: "idle",
         },
         candidates: [],
@@ -155,7 +155,7 @@ describe("relay client", () => {
         collector: "cloudflare-relay",
         sourceHealth: {
           gmgn: "healthy",
-          nitter: "healthy",
+          twitter: "healthy",
           farcaster: "idle",
         },
         candidates: [],
@@ -252,7 +252,7 @@ describe("relay client", () => {
             collector: "relay",
             sourceHealth: {
               gmgn: "healthy",
-              nitter: "healthy",
+              twitter: "healthy",
               farcaster: "idle",
             },
             candidates: [],

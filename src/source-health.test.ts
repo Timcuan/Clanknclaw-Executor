@@ -1,38 +1,38 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { getSourceHealth, resetSourceHealth, sourceHealth } from './source-health.js'
+import { beforeEach, describe, expect, it } from "vitest";
+import { getSourceHealth, resetSourceHealth, sourceHealth } from "./source-health.js";
 
-describe('sourceHealth', () => {
+describe("sourceHealth", () => {
   beforeEach(() => {
-    resetSourceHealth()
-  })
+    resetSourceHealth();
+  });
 
-  it('tracks healthy and degraded sources with retry timing', () => {
-    sourceHealth.markSuccess('nitter')
-    sourceHealth.markFailure('gmgn', '403 forbidden', Date.now() + 60_000)
+  it("tracks healthy and degraded sources with retry timing", () => {
+    sourceHealth.markSuccess("twitter");
+    sourceHealth.markFailure("gmgn", "403 forbidden", Date.now() + 60_000);
 
-    const snapshot = getSourceHealth()
+    const snapshot = getSourceHealth();
 
-    expect(snapshot.nitter).toEqual(
+    expect(snapshot.twitter).toEqual(
       expect.objectContaining({
-        source: 'nitter',
-        status: 'healthy',
+        source: "twitter",
+        status: "healthy",
         consecutiveFailures: 0,
       }),
-    )
+    );
     expect(snapshot.gmgn).toEqual(
       expect.objectContaining({
-        source: 'gmgn',
-        status: 'cooldown',
+        source: "gmgn",
+        status: "cooldown",
         consecutiveFailures: 1,
-        lastError: '403 forbidden',
+        lastError: "403 forbidden",
       }),
-    )
+    );
     expect(snapshot.zora).toEqual(
       expect.objectContaining({
-        source: 'zora',
-        status: 'idle',
+        source: "zora",
+        status: "idle",
       }),
-    )
-    expect(snapshot.gmgn.nextRetryAt).toBeGreaterThan(Date.now())
-  })
-})
+    );
+    expect(snapshot.gmgn.nextRetryAt).toBeGreaterThan(Date.now());
+  });
+});

@@ -11,7 +11,7 @@ describe("relay contract", () => {
       collector: "cloudflare-relay",
       sourceHealth: {
         gmgn: "degraded",
-        nitter: "healthy",
+        twitter: "healthy",
         farcaster: "idle",
       },
       candidates: [
@@ -52,7 +52,7 @@ describe("relay contract", () => {
         collector: "cloudflare-relay",
         sourceHealth: {
           gmgn: "healthy",
-          nitter: "healthy",
+          twitter: "healthy",
           farcaster: "idle",
         },
         candidates: [
@@ -78,13 +78,13 @@ describe("relay contract", () => {
 
     const sourceHealth = RelaySourceHealthSchema.parse({
       gmgn: "degraded",
-      nitter: "healthy",
+      twitter: "healthy",
       farcaster: "idle",
     });
 
     expect(sourceHealth).toEqual({
       gmgn: "degraded",
-      nitter: "healthy",
+      twitter: "healthy",
       farcaster: "idle",
     });
   });
@@ -99,7 +99,7 @@ describe("relay contract", () => {
       collector: "cloudflare-relay",
       sourceHealth: {
         gmgn: "degraded",
-        nitter: "healthy",
+        twitter: "healthy",
         farcaster: "idle",
       },
       candidates: [],

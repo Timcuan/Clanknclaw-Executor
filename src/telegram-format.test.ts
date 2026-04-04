@@ -43,7 +43,7 @@ Given the defensive stance, no deployment meets the confidence threshold for thi
   it('renders source health in a compact operator-facing format', () => {
     const text = renderSourceHealthCard({
       gmgn: { source: 'gmgn', status: 'cooldown', lastError: 'cooldown active', consecutiveFailures: 2, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
-      nitter: { source: 'nitter', status: 'degraded', lastError: 'rate limit reached on provider', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
+      twitter: { source: 'twitter', status: 'degraded', lastError: 'rate limit reached on provider', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
       farcaster: { source: 'farcaster', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
       base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
       zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
@@ -64,7 +64,7 @@ Given the defensive stance, no deployment meets the confidence threshold for thi
         relay: { enabled: false, status: "disabled", lastAttemptAt: null, lastSuccessAt: null, lastError: null, lastLatencyMs: 0 },
         sources: {
           gmgn: { source: 'gmgn', status: 'cooldown', lastError: null, consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
-          nitter: { source: 'nitter', status: 'degraded', lastError: 'quota', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
+          twitter: { source: 'twitter', status: 'degraded', lastError: 'quota', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
           farcaster: { source: 'farcaster', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
           base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
           zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
@@ -74,7 +74,7 @@ Given the defensive stance, no deployment meets the confidence threshold for thi
       managerEnabled: false,
       sourceSnapshot: {
         gmgn: { source: 'gmgn', status: 'cooldown', lastError: null, consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
-        nitter: { source: 'nitter', status: 'degraded', lastError: 'quota', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
+        twitter: { source: 'twitter', status: 'degraded', lastError: 'quota', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
         farcaster: { source: 'farcaster', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
         base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
         zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
