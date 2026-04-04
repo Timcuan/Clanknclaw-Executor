@@ -20,7 +20,9 @@ afterEach(async () => {
 });
 
 async function makeTempRoot(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "clank-runtime-overrides-"));
+  // Create temp dir within project root to satisfy assertSafePath checks
+  const projectRoot = process.cwd();
+  const dir = await mkdtemp(join(projectRoot, ".test-runtime-overrides-"));
   tempDirs.push(dir);
   await mkdir(dir, { recursive: true });
   return dir;

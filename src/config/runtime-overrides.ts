@@ -96,6 +96,7 @@ export function assertRuntimeOverrideKey(key: string): void {
 }
 
 export async function loadRuntimeOverrides(rootDir = process.cwd()): Promise<RuntimeOverrides> {
+  assertSafePath(rootDir);
   try {
     const raw = await readFile(join(rootDir, "user-config.json"), "utf-8");
     return RuntimeOverridesSchema.parse(JSON.parse(raw) as unknown);
@@ -120,6 +121,7 @@ export async function saveRuntimeOverrideSection(
   data: Record<string, unknown>,
   rootDir = process.cwd(),
 ): Promise<void> {
+  assertSafePath(rootDir);
   if (!OVERRIDEABLE_TOP_LEVEL_KEYS.has(section)) {
     throw new Error(`Config section "${String(section)}" is locked and cannot be stored as a runtime override.`);
   }
