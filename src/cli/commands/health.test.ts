@@ -6,6 +6,8 @@ const { mockConsoleLog } = vi.hoisted(() => ({
 
 vi.mock("../../wallet.js", () => ({
   getSignerWallet: vi.fn(() => "0x67F400cfd041a848175Ee30B76Af4F182AcE8E72"),
+  getCanonicalOurWallet: vi.fn(() => "0x67F400cfd041a848175Ee30B76Af4F182AcE8E72"),
+  getEthBalance: vi.fn(async () => "1.23"),
 }));
 
 vi.mock("../../agent-control.js", () => ({

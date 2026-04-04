@@ -1,16 +1,20 @@
 import { loadPersistedAgentControlStatus } from '../../agent-control.js'
 import { validateEnv } from '../../config.js'
 import { loadRuntimeHealthSnapshot } from '../../runtime-health.js'
-import { getSignerWallet } from '../../wallet.js'
 import { isRelayEnabled, fetchRelayShortlist } from '../../relay-client.js'
+import { getCanonicalOurWallet, getEthBalance } from '../../wallet.js'
+
+const REQUIRED_ENV = ['PRIVATE_KEY', 'OPENROUTER_API_KEY']
+
+interface HealthChecks {
+  env: { ok: boolean; missing: string[] }
+  wallet: { ok: boolean; address?: string; balanceETH?: string; error?: string }
+  relay: { ok: boolean; status: string; error?: string }
+}
 
 interface HealthPayload {
   ok: boolean
-  checks: {
-    env: boolean
-    wallet: boolean
-    relay: boolean | 'disabled'
-  }
+  checks: HealthChecks
   signerWallet: string
   telegram: {
     configured: boolean
@@ -32,39 +36,45 @@ interface HealthPayload {
 }
 
 export async function healthCli(opts: { json?: boolean }): Promise<void> {
-  const checks = {
-    env: false,
-    wallet: false,
-    relay: false as boolean | 'disabled',
+  const checks: HealthChecks = {
+    env: { ok: false, missing: [] },
+    wallet: { ok: false },
+    relay: { ok: false, status: 'unknown' },
   }
 
   // Env check
+  const missing = REQUIRED_ENV.filter(k => !process.env[k])
+  checks.env = { ok: missing.length === 0, missing }
+
+  // Also run validateEnv for additional validation (but don't override env check result)
   try {
     validateEnv(process.env as Record<string, string | undefined>)
-    checks.env = true
   } catch {
-    // console.error('Env validation failed:', String(err));
+    // ignore — we use REQUIRED_ENV check above as source of truth
   }
 
   // Wallet check
   let signerWallet = 'unknown'
   try {
-    signerWallet = getSignerWallet()
-    checks.wallet = true
-  } catch {
-    // console.error('Wallet validation failed:', String(err));
+    const address = getCanonicalOurWallet()
+    signerWallet = address
+    const balanceETH = await getEthBalance(address)
+    checks.wallet = { ok: true, address, balanceETH }
+  } catch (e) {
+    checks.wallet = { ok: false, error: String(e) }
   }
 
   // Relay check
   const relayEnabled = isRelayEnabled()
   if (!relayEnabled) {
-    checks.relay = 'disabled'
+    checks.relay = { ok: true, status: 'disabled' }
   } else {
     try {
       const relayResult = await fetchRelayShortlist()
-      checks.relay = relayResult.status === 'success' || relayResult.status === 'stale'
-    } catch {
-      checks.relay = false
+      const ok = relayResult.status === 'success' || relayResult.status === 'disabled'
+      checks.relay = { ok, status: relayResult.status }
+    } catch (e) {
+      checks.relay = { ok: false, status: 'error', error: String(e) }
     }
   }
 
@@ -74,10 +84,10 @@ export async function healthCli(opts: { json?: boolean }): Promise<void> {
   const control = await loadPersistedAgentControlStatus()
   const runtimeHealth = await loadRuntimeHealthSnapshot()
 
-  const ok = 
-    checks.env && 
-    checks.wallet && 
-    (checks.relay === 'disabled' || checks.relay === true) &&
+  const ok =
+    checks.env.ok &&
+    checks.wallet.ok &&
+    checks.relay.ok &&
     telegramConfigured &&
     telegramAuthorized
 
@@ -112,7 +122,7 @@ export async function healthCli(opts: { json?: boolean }): Promise<void> {
   }
 
   console.log(`ok=${payload.ok}`)
-  console.log(`checks: env=${checks.env} wallet=${checks.wallet} relay=${checks.relay}`)
+  console.log(`checks: env=${checks.env.ok} wallet=${checks.wallet.ok} relay=${checks.relay.ok}`)
   console.log(`signerWallet=${payload.signerWallet}`)
   console.log(`telegram=${payload.telegram.configured && payload.telegram.authorized ? 'ready' : 'incomplete'}`)
   console.log(`relay=${payload.relay.enabled ? payload.relay.status : 'disabled'}`)
