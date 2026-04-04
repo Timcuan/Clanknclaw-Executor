@@ -393,13 +393,13 @@ export async function initializeAgentControl(
   controllers = {
     screener: {
       ...defaultRuntimeState('screener'),
-      runExclusive: createSingleFlight('screener', handlers.screener),
+      runExclusive: (() => { const sf = createSingleFlight<string>(); return () => sf(handlers.screener) })(),
       timer: null,
       scheduledTimer: null,
     },
     manager: {
       ...defaultRuntimeState('manager'),
-      runExclusive: createSingleFlight('manager', handlers.manager),
+      runExclusive: (() => { const sf = createSingleFlight<string>(); return () => sf(handlers.manager) })(),
       timer: null,
       scheduledTimer: null,
     },

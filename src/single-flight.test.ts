@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, test, vi } from 'vitest'
 import { createSingleFlight } from './single-flight.js'
 
 describe('createSingleFlight', () => {
@@ -11,13 +11,28 @@ describe('createSingleFlight', () => {
         }),
     )
 
-    const wrapped = createSingleFlight('test', fn)
-    const first = wrapped()
-    const second = wrapped()
+    const sf = createSingleFlight<string>()
+    const first = sf(fn)
+    const second = sf(fn)
 
-    expect(await second).toBe('test already running')
+    await expect(second).rejects.toThrow(/already in progress/i)
     resolveRun?.()
     expect(await first).toBe('done')
     expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  test('times out if fn hangs', async () => {
+    const sf = createSingleFlight<string>({ timeoutMs: 100 })
+    const fn = () => new Promise<string>(() => {}) // never resolves
+    await expect(sf(fn)).rejects.toThrow(/timeout/i)
+  })
+
+  test('resets inFlight after timeout so next call is accepted', async () => {
+    const sf = createSingleFlight<string>({ timeoutMs: 50 })
+    const fn = () => new Promise<string>(() => {})
+    await expect(sf(fn)).rejects.toThrow()
+    // After timeout, should accept a new call
+    const result = await sf(() => Promise.resolve('ok'))
+    expect(result).toBe('ok')
   })
 })
