@@ -1,6 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { TrackedWallet, TrendingToken } from '../types.js'
 import { buildBaseFlowPayloadFromSignals, buildBaseOpportunityBoardFromSignals } from '../discovery/base/opportunity-engine.js'
+
+const { mockFetchBaseSource, mockAnalyzeContract } = vi.hoisted(() => ({
+  mockFetchBaseSource: vi.fn().mockResolvedValue(null),
+  mockAnalyzeContract: vi.fn().mockReturnValue({ isVerified: true, hasMint: false, hasTax: false, hasBlacklist: false }),
+}))
+
+vi.mock('../contract-extractor.js', () => ({
+  fetchBaseSource: mockFetchBaseSource,
+}))
+
+vi.mock('../contract-analyzer.js', () => ({
+  analyzeContract: mockAnalyzeContract,
+}))
 
 const trackedWallets: TrackedWallet[] = [
   {
@@ -14,7 +27,7 @@ const trackedWallets: TrackedWallet[] = [
 ]
 
 describe('buildBaseOpportunityBoardFromSignals', () => {
-  it('annotates deterministic Base lane fields and prioritizes strong factory candidates', () => {
+  it('annotates deterministic Base lane fields and prioritizes strong factory candidates', async () => {
     const signals: TrendingToken[] = [
       {
         chain: 'base',
@@ -46,7 +59,7 @@ describe('buildBaseOpportunityBoardFromSignals', () => {
       },
     ]
 
-    const board = buildBaseOpportunityBoardFromSignals(signals, trackedWallets)
+    const board = await buildBaseOpportunityBoardFromSignals(signals, trackedWallets)
 
     expect(board[0]).toEqual(
       expect.objectContaining({
@@ -71,7 +84,7 @@ describe('buildBaseOpportunityBoardFromSignals', () => {
     )
   })
 
-  it('ignores non-Base signals and unsupported factories', () => {
+  it('ignores non-Base signals and unsupported factories', async () => {
     const signals: TrendingToken[] = [
       {
         chain: 'solana',
@@ -101,11 +114,11 @@ describe('buildBaseOpportunityBoardFromSignals', () => {
       },
     ]
 
-    const board = buildBaseOpportunityBoardFromSignals(signals, trackedWallets)
+    const board = await buildBaseOpportunityBoardFromSignals(signals, trackedWallets)
     expect(board).toEqual([])
   })
 
-  it('builds a lane-aware Base flow payload', () => {
+  it('builds a lane-aware Base flow payload', async () => {
     const signals: TrendingToken[] = [
       {
         chain: 'base',
@@ -123,7 +136,7 @@ describe('buildBaseOpportunityBoardFromSignals', () => {
       },
     ]
 
-    const payload = buildBaseFlowPayloadFromSignals(signals, trackedWallets)
+    const payload = await buildBaseFlowPayloadFromSignals(signals, trackedWallets)
     expect(payload.candidates).toHaveLength(1)
     expect(payload.factories).toEqual(['bankr'])
     expect(payload.laneSummary).toEqual({

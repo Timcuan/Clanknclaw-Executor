@@ -27,24 +27,34 @@ export async function buildCandidateBoard(
     minHolderCount: config.screening.minHolderCount,
   })
   const results = await Promise.all([fetchSocialDeploySignals(), fetchBaseActivity()])
+  const candidates = [...crossChainCandidates, ...results.flat()]
   const ranked = new Map<string, TrendingToken>()
-  for (const token of [...crossChainCandidates, ...results.flat()]) {
-    const enriched = enrichCandidate(token, intelligence)
-    if (enriched === null) continue
-    const finalized: TrendingToken = {
-      ...enriched,
-      copycatReady: false,
-      copycatRationale: '',
-    }
+
+  const enrichedList = await Promise.all(
+    candidates.map(async (token) => {
+      const enriched = enrichCandidate(token, intelligence)
+      if (!enriched) return null
+      if (enriched.chain === 'base') {
+        const { enrichCandidateWithContractAnalysis } = await import('../discovery/shared/candidate-enrichment.js')
+        return enrichCandidateWithContractAnalysis(enriched)
+      }
+      return enriched
+    }),
+  )
+
+  for (const finalized of enrichedList) {
+    if (!finalized) continue
     const key = `${finalized.chain}:${finalized.address.toLowerCase()}`
     const existing = ranked.get(key)
-    const mergedEvidence = Array.from(new Set([
-      ...(existing?.originEvidence ?? [existing?.source].filter(Boolean) as string[]),
-      ...(finalized.originEvidence ?? [finalized.source]),
-    ]))
+    const mergedEvidence = Array.from(
+      new Set([
+        ...(existing?.originEvidence ?? ([existing?.source].filter(Boolean) as string[])),
+        ...(finalized.originEvidence ?? [finalized.source]),
+      ]),
+    )
     const merged: TrendingToken = {
       ...(existing ?? finalized),
-      ...(((existing?.signalScore ?? -1) < (finalized.signalScore ?? 0)) ? finalized : existing ?? finalized),
+      ...(existing?.signalScore ?? -1 < (finalized.signalScore ?? 0) ? finalized : existing ?? finalized),
       originEvidence: mergedEvidence,
       crossSourceCount: mergedEvidence.length,
       sourceConfidence: mergedEvidence.length >= 3 ? 'high' : mergedEvidence.length === 2 ? 'medium' : 'low',
@@ -67,13 +77,13 @@ export async function buildCandidateBoard(
 export async function buildBaseFlowBoard(limit = 8): Promise<TrendingToken[]> {
   const baseTokens = await fetchBaseActivity()
   const wallets = await trackedWallets.listAll()
-  return buildBaseOpportunityBoardFromSignals(baseTokens, wallets, limit)
+  return await buildBaseOpportunityBoardFromSignals(baseTokens, wallets, limit)
 }
 
 export async function buildBaseFlowPayload(limit = 8): Promise<BaseFlowPayload> {
   const baseActivity = await fetchBaseActivityLanes()
   const wallets = await trackedWallets.listAll()
-  return buildBaseFlowPayloadFromSignals(baseActivity.merged, wallets, limit, {
+  return await buildBaseFlowPayloadFromSignals(baseActivity.merged, wallets, limit, {
     generatedAt: baseActivity.generatedAt,
     laneSummary: {
       newPair: baseActivity.merged.filter((candidate) => candidate.signalTimestamp !== undefined).length,

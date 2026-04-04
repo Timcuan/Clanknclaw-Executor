@@ -2,11 +2,12 @@ import { buildNarrativeHints } from '../../narrative-intelligence.js'
 import { getSourceHealth } from '../../source-health.js'
 import type { DeployUrgency, FeeMode, LaunchStyle, MarketIntelligence, PredictedPattern, SelectionVerdict, SignalTier, ThesisType, TrendingToken } from '../../types.js'
 import { hasFreshSignal, isPromisingBaseBurst, isWeakOnchainSignal } from '../../tools/tool-utils.js'
+import { fetchBaseSource } from '../../contract-extractor.js'
+import { analyzeContract } from '../../contract-analyzer.js'
 
 const MIN_HOLDER_COUNT = 30
 const STRONG_ONCHAIN_VOLUME_USD = 5000
-const STRONG_ONCHAIN_SWAPS = 10
-const MIN_CROSSCHAIN_VOLUME_USD = 1500
+const STRONG_ONCHAIN_SWAPS = 15
 
 function buildReasonCodes(token: TrendingToken): string[] {
   const reasons: string[] = []
@@ -226,7 +227,7 @@ function buildRecommendedWalletTags(token: TrendingToken, intelligence: MarketIn
   return Array.from(tags).slice(0, 6)
 }
 
-function computeSignalScore(token: TrendingToken): number {
+export function computeSignalScore(token: TrendingToken): number {
   let score = 0
   switch (token.source) {
     case 'twitter': score += 240; break
@@ -251,6 +252,30 @@ function computeSignalScore(token: TrendingToken): number {
   else if (token.holderCount === 0) score += 5
   if (token.marketCap > 0 && token.marketCap < 25000) score -= 20
   if (token.marketCap > 5000000) score -= 15
+
+  // Thin holder penalty
+  if ((token.holderCount ?? 0) < 50) score -= 25
+
+  // Single source with low volume penalty
+  if ((token.crossSourceCount ?? 1) === 1 && (token.volume1h ?? 0) < 5000) score -= 30
+
+  // priceChange1h momentum
+  const priceChange = token.priceChange1h ?? 0
+  if (priceChange > 50) score += 20
+  else if (priceChange > 20) score += 10
+  else if (priceChange < -10) score -= 15
+
+  // buyRatio pressure
+  const buyRatio = token.buyRatio ?? 0.5
+  if (buyRatio > 0.75) score += 15
+  else if (buyRatio > 0.60) score += 8
+  else if (buyRatio < 0.40) score -= 10
+
+  // volumeVelocity acceleration
+  const velocity = token.volumeVelocity ?? 0
+  if (velocity > 3.0) score += 20
+  else if (velocity > 1.5) score += 10
+
   return Math.round(score)
 }
 
@@ -260,15 +285,19 @@ function getSignalTier(score: number): SignalTier {
   return 'low'
 }
 
-function getDeployUrgency(token: TrendingToken): DeployUrgency {
+export function computeDeployUrgency(token: TrendingToken): DeployUrgency {
+  // Immediate signals — override all thresholds
   if (token.source === 'twitter') return 'immediate'
+  if (token.xSignalSource === 'bankr' || token.xSignalSource === 'clanker') return 'immediate'
+  if ((token.themeTags ?? []).includes('bankrbot')) return 'immediate'
   if (token.source === 'base') {
-    if ((token.themeTags ?? []).includes('bankrbot')) return 'immediate'
     if (isPromisingBaseBurst(token)) return 'review'
     return 'skip'
   }
-  if (token.volume1h >= STRONG_ONCHAIN_VOLUME_USD && token.swaps1h >= STRONG_ONCHAIN_SWAPS) return 'review'
-  if (token.volume1h >= MIN_CROSSCHAIN_VOLUME_USD || token.swaps1h >= 6) return 'review'
+  // Conservative path — ALL conditions must be met
+  const vol = token.volume1h ?? 0
+  const swaps = token.swaps1h ?? 0
+  if (vol >= STRONG_ONCHAIN_VOLUME_USD && swaps >= STRONG_ONCHAIN_SWAPS) return 'review'
   return 'skip'
 }
 
@@ -283,7 +312,7 @@ export function enrichCandidate(token: TrendingToken, intelligence: MarketIntell
   if (isWeakOnchainSignal(token)) return null
   const signalScore = computeSignalScore(token)
   const signalTier = getSignalTier(signalScore)
-  const deployUrgency = getDeployUrgency(token)
+  const deployUrgency = computeDeployUrgency(token)
   const preliminary: TrendingToken = {
     ...token,
     signalScore,
@@ -333,5 +362,26 @@ export function enrichCandidate(token: TrendingToken, intelligence: MarketIntell
     copycatReady: false,
     copycatRationale: '',
     ...narrativeHints,
+  }
+}
+
+export async function enrichCandidateWithContractAnalysis(token: TrendingToken): Promise<TrendingToken> {
+  if (token.chain !== 'base') return token
+  try {
+    const contractSource = await fetchBaseSource(token.address)
+    if (!contractSource) return token
+    const analysis = analyzeContract(contractSource.sourceCode)
+    const extraRiskFlags: string[] = []
+    if (!analysis.isVerified) extraRiskFlags.push('unverified_contract')
+    if (analysis.hasMint) extraRiskFlags.push('has_mint')
+    if (analysis.hasTax) extraRiskFlags.push('has_tax')
+    if (analysis.hasBlacklist) extraRiskFlags.push('has_blacklist')
+    return {
+      ...token,
+      analysis,
+      riskFlags: Array.from(new Set([...(token.riskFlags ?? []), ...extraRiskFlags])),
+    }
+  } catch {
+    return token
   }
 }

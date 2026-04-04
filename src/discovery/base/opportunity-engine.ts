@@ -82,14 +82,15 @@ function computeSignalScore(
   return score
 }
 
-export function buildBaseOpportunityBoardFromSignals(
+export async function buildBaseOpportunityBoardFromSignals(
   signals: TrendingToken[],
   trackedWallets: TrackedWallet[],
   limit = 8,
-): TrendingToken[] {
-  const candidates: Array<TrendingToken | null> = signals
-    .filter((token) => token.chain === 'base')
-    .map((token) => {
+): Promise<TrendingToken[]> {
+  const candidates: Array<TrendingToken | null> = await Promise.all(
+    signals
+      .filter((token) => token.chain === 'base')
+      .map(async (token) => {
       const baseFactory = inferBaseFactory(token)
       if (baseFactory === null) return null
 
@@ -135,8 +136,10 @@ export function buildBaseOpportunityBoardFromSignals(
         confidenceSummary: `Base ${baseFactory} candidate with ${laneCount} deterministic lane(s); ${deployUrgency} action.`,
       }
 
-      return candidate
-    })
+      const { enrichCandidateWithContractAnalysis } = await import('../shared/candidate-enrichment.js')
+      return enrichCandidateWithContractAnalysis(candidate)
+    }),
+  )
 
   return candidates
     .filter((token): token is TrendingToken => token !== null)
@@ -148,7 +151,7 @@ export function buildBaseOpportunityBoardFromSignals(
     .slice(0, limit)
 }
 
-export function buildBaseFlowPayloadFromSignals(
+export async function buildBaseFlowPayloadFromSignals(
   signals: TrendingToken[],
   trackedWallets: TrackedWallet[],
   limit = 8,
@@ -156,8 +159,8 @@ export function buildBaseFlowPayloadFromSignals(
     generatedAt?: number
     laneSummary?: BaseFlowPayload['laneSummary']
   },
-): BaseFlowPayload {
-  const candidates = buildBaseOpportunityBoardFromSignals(signals, trackedWallets, limit)
+): Promise<BaseFlowPayload> {
+  const candidates = await buildBaseOpportunityBoardFromSignals(signals, trackedWallets, limit)
   return {
     generatedAt: options?.generatedAt ?? Date.now(),
     candidates,
