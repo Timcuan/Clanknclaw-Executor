@@ -16,6 +16,9 @@ import {
   isValidPrivateKey,
   isValidTimeOfDay,
 } from '../../tools/tool-utils.js'
+import { createLogger } from '../../logger.js'
+
+const log = createLogger('admin')
 
 type ToolArgs = Record<string, unknown>
 
@@ -73,6 +76,16 @@ export async function setWalletConfigAction(args: ToolArgs) {
 
   await saveConfig('walletOverrides', nextOverrides)
   const canonicalWallet = getCanonicalOurWallet()
+
+  if (
+    typeof nextOverrides['tokenAdmin'] === 'string' &&
+    nextOverrides['tokenAdmin'].toLowerCase() !== canonicalWallet.toLowerCase()
+  ) {
+    log.warn(
+      { tokenAdmin: nextOverrides['tokenAdmin'], canonicalWallet },
+      'tokenAdmin set to a different address — future tokens deployed with this admin will not support metadata updates from our wallet',
+    )
+  }
   return {
     success: true,
     signerWallet: getSignerWallet(),
