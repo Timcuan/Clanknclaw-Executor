@@ -1,13 +1,10 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import fs from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
 import type { MarketIntelligence } from './types.js'
 
 interface IntelligenceSnapshot extends MarketIntelligence {
   recordedAt: number
   dayKey: string
-}
-
-interface IntelligenceHistoryStore {
-  snapshots: IntelligenceSnapshot[]
 }
 
 async function ensureDataDir(): Promise<void> {
@@ -22,44 +19,60 @@ function getDayKey(date: Date): string {
 }
 
 export class IntelligenceHistory {
+  private snapshots: IntelligenceSnapshot[] | null = null
+
   constructor(private readonly file = 'data/intelligence-history.json') {}
 
-  private async read(): Promise<IntelligenceHistoryStore> {
+  private async load(): Promise<void> {
+    if (this.snapshots !== null) return
     try {
       await ensureDataDir()
       const raw = await readFile(this.file, 'utf-8')
       const parsed = JSON.parse(raw) as unknown
       if (parsed && typeof parsed === 'object' && 'snapshots' in parsed && Array.isArray(parsed.snapshots)) {
-        return { snapshots: parsed.snapshots as IntelligenceSnapshot[] }
+        this.snapshots = parsed.snapshots as IntelligenceSnapshot[]
+        return
       }
     } catch {
       // ignore invalid or missing store
     }
-    return { snapshots: [] }
+    this.snapshots = []
   }
 
-  private async write(store: IntelligenceHistoryStore): Promise<void> {
+  private async save(): Promise<void> {
     await ensureDataDir()
-    await writeFile(this.file, JSON.stringify(store, null, 2))
+    const tmp = `${this.file}.tmp`
+    await Bun.write(tmp, JSON.stringify({ snapshots: this.snapshots }, null, 2))
+    await fs.promises.rename(tmp, this.file)
   }
 
   async listSnapshots(): Promise<IntelligenceSnapshot[]> {
-    const store = await this.read()
-    return store.snapshots
+    await this.load()
+    return this.snapshots!
+  }
+
+  async pruneOldSnapshots(): Promise<void> {
+    const MAX_SNAPSHOTS = 90
+    if (this.snapshots === null) return
+    if (this.snapshots.length > MAX_SNAPSHOTS) {
+      this.snapshots = this.snapshots.slice(-MAX_SNAPSHOTS)
+      await this.save()
+    }
   }
 
   async recordSnapshotIfNeeded(intelligence: MarketIntelligence, now = new Date()): Promise<void> {
-    const store = await this.read()
+    await this.load()
     const dayKey = getDayKey(now)
-    if (store.snapshots.some((snapshot) => snapshot.dayKey === dayKey)) {
+    if (this.snapshots!.some((snapshot) => snapshot.dayKey === dayKey)) {
       return
     }
-    store.snapshots.push({
+    this.snapshots!.push({
       ...intelligence,
       recordedAt: now.getTime(),
       dayKey,
     })
-    await this.write(store)
+    await this.save()
+    await this.pruneOldSnapshots()
   }
 }
 
