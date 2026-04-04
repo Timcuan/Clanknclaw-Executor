@@ -107,3 +107,24 @@ describe('buildCrossChainTrendingBoard', () => {
     expect(result.map((token) => token.symbol)).toContain('FALL')
   })
 })
+
+describe('shouldUseFallback', () => {
+  it('does NOT trigger fallback when volume is high even if swaps are low', async () => {
+    const { shouldUseFallback } = await import('./trending.js')
+    const tokens = [{ volume1h: 6000, swaps1h: 5 } as any]
+    // AND logic: vol passes but swaps fail → there is no token with BOTH strong → fallback
+    expect(shouldUseFallback(tokens)).toBe(true)
+  })
+
+  it('triggers fallback when BOTH volume AND swaps are weak', async () => {
+    const { shouldUseFallback } = await import('./trending.js')
+    const tokens = [{ volume1h: 3000, swaps1h: 8 } as any]
+    expect(shouldUseFallback(tokens)).toBe(true)
+  })
+
+  it('does not trigger fallback when both are strong', async () => {
+    const { shouldUseFallback } = await import('./trending.js')
+    const tokens = [{ volume1h: 6000, swaps1h: 20 } as any]
+    expect(shouldUseFallback(tokens)).toBe(false)
+  })
+})

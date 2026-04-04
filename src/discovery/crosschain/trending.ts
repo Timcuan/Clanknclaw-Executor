@@ -7,7 +7,7 @@ import {
 } from '../../tools/screening.js'
 
 const STRONG_ONCHAIN_VOLUME_USD = 5_000
-const STRONG_ONCHAIN_SWAPS = 10
+const STRONG_ONCHAIN_SWAPS = 15
 
 function getCandidateKey(token: TrendingToken): string {
   return `${token.chain}:${token.address.toLowerCase()}`
@@ -23,11 +23,12 @@ function sortCrossChainTrending(tokens: TrendingToken[]): TrendingToken[] {
   })
 }
 
-function shouldUseFallback(tokens: TrendingToken[]): boolean {
-  return (
-    tokens.length === 0 ||
-    tokens.every((token) => token.volume1h < STRONG_ONCHAIN_VOLUME_USD && token.swaps1h < STRONG_ONCHAIN_SWAPS)
+export function shouldUseFallback(tokens: TrendingToken[]): boolean {
+  if (tokens.length === 0) return true
+  const hasStrong = tokens.some(
+    (t) => (t.volume1h ?? 0) >= STRONG_ONCHAIN_VOLUME_USD && (t.swaps1h ?? 0) >= STRONG_ONCHAIN_SWAPS,
   )
+  return !hasStrong
 }
 
 export async function buildCrossChainTrendingBoard(
