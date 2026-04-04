@@ -76,8 +76,16 @@ export function getRandomUserAgent(): string {
   return agent || USER_AGENTS[0] || "Mozilla/5.0";
 }
 
-let gmgnBlockedUntil = 0;
-let gmgnCooldownLogUntil = 0;
+const gmgnBlockedUntilByChain = new Map<string, number>();
+const gmgnCooldownLogUntilByChain = new Map<string, number>();
+
+export function setGmgnCooldown(chain: string, until: number): void {
+  gmgnBlockedUntilByChain.set(chain, until);
+}
+
+export function isGmgnBlocked(chain: string): boolean {
+  return (gmgnBlockedUntilByChain.get(chain) ?? 0) > Date.now();
+}
 
 function getGmgnBaseEndpoint(): string {
   return process.env["GMGN_API_ENDPOINT"] || process.env["GMGN_BASE_URL"] || "https://gmgn.ai";
@@ -172,9 +180,10 @@ async function fetchGmgnJson(
 }
 
 function noteGmgnCooldown(status: number, chain: "sol" | "bsc", nextRetryAt: number): void {
-  gmgnBlockedUntil = nextRetryAt;
-  if (nextRetryAt > gmgnCooldownLogUntil) {
-    gmgnCooldownLogUntil = nextRetryAt;
+  setGmgnCooldown(chain, nextRetryAt);
+  const logUntil = gmgnCooldownLogUntilByChain.get(chain) ?? 0;
+  if (nextRetryAt > logUntil) {
+    gmgnCooldownLogUntilByChain.set(chain, nextRetryAt);
     log.info(
       { chain, status, nextRetryAt: new Date(nextRetryAt).toISOString() },
       "GMGN access denied; using Dexscreener/Gecko fallbacks during cooldown.",
@@ -200,8 +209,8 @@ export async function fetchGmgnTrending(
   opts?: { minVolume?: number; minHolderCount?: number },
 ): Promise<TrendingToken[]> {
   // Respect backoff from prior 403/429
-  if (gmgnBlockedUntil > Date.now()) {
-    sourceHealth.markFailure("gmgn", "cooldown active", gmgnBlockedUntil);
+  if (isGmgnBlocked(chain)) {
+    sourceHealth.markFailure("gmgn", "cooldown active", gmgnBlockedUntilByChain.get(chain));
     return [];
   }
 
@@ -296,7 +305,7 @@ export async function fetchGmgnTokenData(
   const cached = getCachedSource(cacheKey);
   if (cached !== null) return cached[0] ?? null;
 
-  if (gmgnBlockedUntil > Date.now()) return null;
+  if (isGmgnBlocked(gmgnChain)) return null;
   sourceHealth.touch("gmgn");
 
   const baseEndpoint = getGmgnBaseEndpoint();
@@ -312,7 +321,7 @@ export async function fetchGmgnTokenData(
 
     if (result.data === null) {
       if (result.status === 403 || result.status === 429) {
-        gmgnBlockedUntil = Date.now() + getGmgnBackoffMs(result.status);
+        setGmgnCooldown(gmgnChain, Date.now() + getGmgnBackoffMs(result.status));
       }
       return null;
     }

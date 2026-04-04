@@ -21,6 +21,25 @@ const mockGmgnResponse = {
   },
 }
 
+describe('GMGN per-chain cooldown', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
+  it('solana cooldown does not block BSC', async () => {
+    const { setGmgnCooldown, isGmgnBlocked } = await import('./screening.js')
+    setGmgnCooldown('solana', Date.now() + 60 * 60 * 1000)
+    expect(isGmgnBlocked('solana')).toBe(true)
+    expect(isGmgnBlocked('bsc')).toBe(false)
+  })
+
+  it('cooldown expires correctly', async () => {
+    const { setGmgnCooldown, isGmgnBlocked } = await import('./screening.js')
+    setGmgnCooldown('solana', Date.now() - 1000)
+    expect(isGmgnBlocked('solana')).toBe(false)
+  })
+})
+
 describe('fetchGmgnTrending', () => {
   let fetchSpy: ReturnType<typeof vi.fn>
 
