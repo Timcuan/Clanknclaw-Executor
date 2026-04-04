@@ -4,7 +4,7 @@ export const RelaySourceStatusSchema = z.enum(["idle", "healthy", "degraded", "c
 
 export const RelaySourceHealthSchema = z.object({
   gmgn: RelaySourceStatusSchema,
-  nitter: RelaySourceStatusSchema,
+  twitter: RelaySourceStatusSchema,
   farcaster: RelaySourceStatusSchema,
 });
 

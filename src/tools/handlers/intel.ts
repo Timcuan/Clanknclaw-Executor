@@ -2,7 +2,7 @@ import { candidateMemory } from '../../candidate-memory.js'
 import { getSourceHealth } from '../../source-health.js'
 import { fetchRelayShortlist, isRelayEnabled } from '../../relay-client.js'
 import { persistRuntimeHealthSnapshot } from '../../runtime-health.js'
-import { searchNitter } from '../nitter.js'
+import { searchTwitter } from '../twitter.js'
 import { buildBaseFlowPayload, buildCandidateBoard, buildCopycatBoard, getCandidateKey } from '../candidate-board.js'
 import { fetchTokensBySymbol } from '../screening.js'
 import { MAX_BASE_SHORTLIST_RESULTS, MAX_TRENDING_RESULTS, getStringArg, getStringArrayArg } from '../tool-utils.js'
@@ -171,10 +171,10 @@ export const intelToolHandlers: Record<string, ToolHandler> = {
     return buildBaseFlowPayload()
   },
 
-  async search_nitter(args) {
+  async search_twitter(args) {
     const query = getStringArg(args, 'query')
     if (!query) throw new Error('Query is required')
-    return searchNitter(query)
+    return searchTwitter(query)
   },
 
   async search_tokens_by_symbol(args) {

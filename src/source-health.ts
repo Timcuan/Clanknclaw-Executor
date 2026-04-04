@@ -1,4 +1,4 @@
-export type SourceName = 'gmgn' | 'farcaster' | 'nitter' | 'base' | 'zora'
+export type SourceName = 'gmgn' | 'farcaster' | 'twitter' | 'base' | 'zora'
 export type SourceStatus = 'idle' | 'healthy' | 'degraded' | 'cooldown'
 
 export interface SourceHealthEntry {
@@ -19,7 +19,7 @@ export interface SourceHealthChangeEvent {
   current: SourceHealthEntry
 }
 
-const SOURCE_NAMES: SourceName[] = ['gmgn', 'farcaster', 'nitter', 'base', 'zora']
+const SOURCE_NAMES: SourceName[] = ['gmgn', 'farcaster', 'twitter', 'base', 'zora']
 
 function createEntry(source: SourceName): SourceHealthEntry {
   return {
@@ -37,7 +37,7 @@ function createState(): SourceHealthSnapshot {
   return {
     gmgn: createEntry('gmgn'),
     farcaster: createEntry('farcaster'),
-    nitter: createEntry('nitter'),
+    twitter: createEntry('twitter'),
     base: createEntry('base'),
     zora: createEntry('zora'),
   }

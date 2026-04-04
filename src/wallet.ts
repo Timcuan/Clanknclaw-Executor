@@ -1,5 +1,11 @@
-import type { Address, PublicClient, WalletClient } from "viem";
-import { createPublicClient, createWalletClient, fallback, formatEther, http, isAddress } from "viem";
+import {
+  createPublicClient,
+  createWalletClient,
+  fallback,
+  formatEther,
+  http,
+  isAddress,
+} from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { z } from "zod";
@@ -15,8 +21,8 @@ const CoinbaseRatesSchema = z.object({
 });
 
 function buildTransport() {
-  const primary = process.env["ALCHEMY_RPC"];
-  const secondary = process.env["QUICKNODE_RPC"];
+  const primary = process.env.ALCHEMY_RPC;
+  const secondary = process.env.QUICKNODE_RPC;
   const urls = [primary, secondary].filter(Boolean) as string[];
   if (urls.length === 0) throw new Error("No RPC URL configured in ALCHEMY_RPC or QUICKNODE_RPC");
   const transports = urls.map((url) => http(url));
@@ -40,7 +46,7 @@ function readWalletOverridesSync(): { signerPrivateKey?: `0x${string}` } {
 
 function getActivePrivateKey(): `0x${string}` {
   const override = readWalletOverridesSync().signerPrivateKey;
-  const pk = override ?? process.env["PRIVATE_KEY"];
+  const pk = override ?? process.env.PRIVATE_KEY;
   if (!pk) throw new Error("PRIVATE_KEY not set");
   return pk as `0x${string}`;
 }
@@ -50,19 +56,19 @@ export function getSignerWallet(): Address {
 }
 
 export function getCanonicalOurWallet(): Address {
-  const addr = process.env["OUR_WALLET"];
+  const addr = process.env.OUR_WALLET;
   if (!addr) throw new Error("OUR_WALLET not set");
   if (!isAddress(addr)) throw new Error(`Invalid wallet address: ${addr}`);
   return addr;
 }
 
-export function getPublicClient(): PublicClient {
-  return createPublicClient({ chain: base, transport: buildTransport() }) as PublicClient;
+export function getPublicClient() {
+  return createPublicClient({ chain: base, transport: buildTransport() });
 }
 
-export function getWalletClient(): WalletClient {
+export function getWalletClient() {
   const account = privateKeyToAccount(getActivePrivateKey());
-  return createWalletClient({ account, chain: base, transport: buildTransport() }) as WalletClient;
+  return createWalletClient({ account, chain: base, transport: buildTransport() });
 }
 
 export async function getEthBalance(address: Address): Promise<string> {
@@ -100,10 +106,7 @@ export async function getWalletBalanceSummary(address: Address): Promise<{
   balanceUSD: number | null;
   ethUsdPrice: number | null;
 }> {
-  const [balanceETH, ethUsdPrice] = await Promise.all([
-    getEthBalance(address),
-    getEthUsdPrice(),
-  ]);
+  const [balanceETH, ethUsdPrice] = await Promise.all([getEthBalance(address), getEthUsdPrice()]);
   const balanceUSD =
     ethUsdPrice === null ? null : Number((Number(balanceETH) * ethUsdPrice).toFixed(2));
 

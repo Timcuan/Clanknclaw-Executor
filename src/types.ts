@@ -56,7 +56,7 @@ export interface TrendingToken {
   ctoLikelihood?: number;
   narrativeStrength?: number;
   baseFitScore?: number;
-  needsNitterConfirmation?: boolean;
+  needsTwitterConfirmation?: boolean;
   isExplicitDeploySignal?: boolean;
   signalTimestamp?: number;
   smartWalletCount?: number;
