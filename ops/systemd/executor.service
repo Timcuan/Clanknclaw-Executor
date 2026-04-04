@@ -1,20 +1,24 @@
 [Unit]
-Description=Executor Autonomous Deployer
+Description=Executor — autonomous token deployer on Base
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/root/Executor
-EnvironmentFile=/root/Executor/.env
-ExecStartPre=/usr/local/bin/bun run src/cli/index.ts health
-ExecStart=/usr/local/bin/bun run src/index.ts
-Restart=always
-RestartSec=5
-KillSignal=SIGTERM
-TimeoutStopSec=20
-StandardOutput=append:/root/Executor/logs/runtime.out
-StandardError=append:/root/Executor/logs/runtime.out
+User=executor
+Group=executor
+WorkingDirectory=/home/executor/Executor
+EnvironmentFile=/home/executor/Executor/.env
+
+ExecStartPre=/home/executor/.bun/bin/bun run cli health --json
+ExecStart=/home/executor/.bun/bin/bun run start
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=executor
+MemoryMax=512M
+CPUQuota=80%
 
 [Install]
 WantedBy=multi-user.target
