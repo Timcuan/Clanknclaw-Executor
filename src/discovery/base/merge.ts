@@ -39,6 +39,31 @@ export function mergeBaseToken(existing: TrendingToken | undefined, incoming: Tr
   }
 }
 
+export function mergeCandidates(existing: TrendingToken, incoming: TrendingToken): TrendingToken {
+  const newer = (incoming.signalTimestamp ?? 0) > (existing.signalTimestamp ?? 0) ? incoming : existing
+  const older = newer === incoming ? existing : incoming
+
+  return {
+    ...newer,
+    // Scores: take max (best signal wins)
+    signalScore: Math.max(existing.signalScore ?? 0, incoming.signalScore ?? 0),
+    baseFitScore: Math.max(existing.baseFitScore ?? 0, incoming.baseFitScore ?? 0),
+    catalystScore: Math.max(existing.catalystScore ?? 0, incoming.catalystScore ?? 0),
+    // holderCount: average (not inflated)
+    holderCount: Math.round(((existing.holderCount ?? 0) + (incoming.holderCount ?? 0)) / 2),
+    // volume/swaps: take max (peak activity)
+    volume1h: Math.max(existing.volume1h ?? 0, incoming.volume1h ?? 0),
+    swaps1h: Math.max(existing.swaps1h ?? 0, incoming.swaps1h ?? 0),
+    // Arrays: union deduplicated
+    riskFlags: Array.from(new Set([...(existing.riskFlags ?? []), ...(incoming.riskFlags ?? [])])),
+    themeTags: Array.from(new Set([...(existing.themeTags ?? []), ...(incoming.themeTags ?? [])])),
+    originEvidence: Array.from(new Set([...(existing.originEvidence ?? []), ...(incoming.originEvidence ?? [])])),
+    // String fields: prefer newer, fall back to older
+    signalTier: newer.signalTier ?? older.signalTier,
+    deployUrgency: newer.deployUrgency ?? older.deployUrgency,
+  }
+}
+
 export function buildMergedBaseActivity(tokens: TrendingToken[]): TrendingToken[] {
   const byAddress = new Map<string, TrendingToken>()
   for (const token of tokens) {
