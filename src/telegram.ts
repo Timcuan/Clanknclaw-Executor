@@ -272,6 +272,97 @@ export async function sendPreferenceChangeNotification(
   await sendAutonomousMessage(renderCard(`⚙️ ${title}`, lines), "action");
 }
 
+// ─── Verbose Event Notification Cards ────────────────────────────────────────
+
+export async function notifyScreenerStart(opts: {
+  runNumber: number
+  sources: string[]
+  candidateCount: number
+}): Promise<void> {
+  const msg = renderCard('🔍 Screener Starting', [
+    `Run #${opts.runNumber}`,
+    `Sources: ${opts.sources.join(', ')}`,
+    `Candidates queued: ${opts.candidateCount}`,
+  ])
+  await sendMessage(msg)
+}
+
+export async function notifyScreenerCandidates(opts: {
+  candidates: Array<{ symbol: string; verdict: string; signalScore?: number; sourceChain: string }>
+  deployCount: number
+}): Promise<void> {
+  const lines = opts.candidates.slice(0, 5).map(
+    c => `• ${c.symbol} (${c.sourceChain}) — ${c.verdict}${c.signalScore ? ` [${c.signalScore}]` : ''}`
+  )
+  const msg = renderCard('📊 Screener Candidates', [
+    ...lines,
+    `→ Deploying: ${opts.deployCount}`,
+  ])
+  await sendMessage(msg)
+}
+
+export async function notifyDeployAttempt(opts: {
+  symbol: string
+  name: string
+  sourceChain: string
+  targetMarketCap: number
+}): Promise<void> {
+  const msg = renderCard('🚀 Deploy Attempt', [
+    `Token: ${opts.name} ($${opts.symbol})`,
+    `Source: ${opts.sourceChain}`,
+    `Target mcap: $${opts.targetMarketCap.toLocaleString()}`,
+  ])
+  await sendMessage(msg)
+}
+
+export async function notifyDeployResult(opts: {
+  success: boolean
+  symbol: string
+  address?: string
+  txHash?: string
+  error?: string
+}): Promise<void> {
+  const icon = opts.success ? '✅' : '❌'
+  const title = `${icon} Deploy ${opts.success ? 'Success' : 'Failed'}: $${opts.symbol}`
+  const lines: string[] = []
+  if (opts.address) lines.push(`Address: ${opts.address}`)
+  if (opts.txHash) lines.push(`Tx: ${opts.txHash.slice(0, 20)}...`)
+  if (opts.error) lines.push(`Error: ${opts.error.slice(0, 150)}`)
+  const msg = renderCard(title, lines)
+  await sendMessage(msg)
+}
+
+export async function notifyFeeClaim(opts: {
+  symbol: string
+  address: string
+  feesClaimedETH: number
+  totalFeesETH: number
+}): Promise<void> {
+  const msg = renderCard('💰 Fee Claim', [
+    `Token: $${opts.symbol}`,
+    `Claimed: ${opts.feesClaimedETH.toFixed(6)} ETH`,
+    `Total lifetime: ${opts.totalFeesETH.toFixed(6)} ETH`,
+    `Address: ${opts.address.slice(0, 12)}...`,
+  ])
+  await sendMessage(msg)
+}
+
+export async function notifyManagerSummary(opts: {
+  cycleNumber: number
+  activeTokens: number
+  deadTokens: number
+  totalFeesETH: number
+  claimedThisCycle: number
+}): Promise<void> {
+  const msg = renderCard('📋 Manager Summary', [
+    `Cycle #${opts.cycleNumber}`,
+    `Active: ${opts.activeTokens} | Dead: ${opts.deadTokens}`,
+    `Claimed this cycle: ${opts.claimedThisCycle.toFixed(6)} ETH`,
+    `Total fees ever: ${opts.totalFeesETH.toFixed(6)} ETH`,
+  ])
+  await sendMessage(msg)
+}
+
 function truncateTelegram(text: string, max = 3200): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
