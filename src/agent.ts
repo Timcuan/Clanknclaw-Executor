@@ -160,14 +160,17 @@ PLEASE PRESENT A PROPOSAL TO THE USER BASED ON THIS DATA.`,
     let success = false
     for (let i = 0; i < retryCount; i++) {
       try {
-        response = await client.chat.completions.create({
-          model: selectedModel,
-          messages,
-          tools: tools as OpenAI.Chat.ChatCompletionTool[],
-          tool_choice: 'auto',
-          temperature,
-          max_tokens: maxTokensByRole[role],
-        })
+        response = await client.chat.completions.create(
+          {
+            model: selectedModel,
+            messages,
+            tools: tools as OpenAI.Chat.ChatCompletionTool[],
+            tool_choice: 'auto',
+            temperature,
+            max_tokens: maxTokensByRole[role],
+          },
+          { signal: AbortSignal.timeout(120_000) },
+        )
         success = true
         break
       } catch (err: unknown) {
@@ -176,23 +179,27 @@ PLEASE PRESENT A PROPOSAL TO THE USER BASED ON THIS DATA.`,
           errMsg.includes('502') || errMsg.includes('503') || errMsg.includes('529') || errMsg.includes('429')
         if (isTransient && i < retryCount - 1) {
           log.warn({ step, attempt: i + 1, err: errMsg }, 'LLM error, retrying...')
-          await new Promise((r) => setTimeout(r, 2000 * (i + 1)))
+          const delayMs = Math.min(1000 * 2 ** i, 30_000)
+          await new Promise((r) => setTimeout(r, delayMs))
           continue
         }
 
         // If primary model failed and we have a fallback, try it once
-        const fallbackModel = 'google/gemini-2.0-flash-001'
+        const fallbackModel = 'google/gemini-flash-2.0-001'
         if (selectedModel !== fallbackModel) {
           log.warn({ step, originalModel: selectedModel, fallbackModel }, 'Switching to fallback model')
           try {
-            response = await client.chat.completions.create({
-              model: fallbackModel,
-              messages,
-              tools: tools as OpenAI.Chat.ChatCompletionTool[],
-              tool_choice: 'auto',
-              temperature,
-              max_tokens: maxTokensByRole[role],
-            })
+            response = await client.chat.completions.create(
+              {
+                model: fallbackModel,
+                messages,
+                tools: tools as OpenAI.Chat.ChatCompletionTool[],
+                tool_choice: 'auto',
+                temperature,
+                max_tokens: maxTokensByRole[role],
+              },
+              { signal: AbortSignal.timeout(120_000) },
+            )
             success = true
             break
           } catch (fallbackErr) {
