@@ -6,9 +6,15 @@ const log = createLogger('source-alerts')
 type SourceAlertNotifier = (message: string) => Promise<unknown>
 
 const DEFAULT_COOLDOWN_MS = 6 * 60 * 60_000
+const MAX_ALERT_HISTORY = 100
 
 let lastAlertKeys = new Map<string, number>()
 let teardown: (() => void) | null = null
+
+function sanitizeAlertMessage(msg: string): string {
+  const noStack = msg.replace(/\n\s+at\s+.*/g, '')
+  return noStack.length > 200 ? `${noStack.slice(0, 197)}...` : noStack
+}
 
 function getHistoryFile(): string {
   return process.env['ALERT_HISTORY_FILE'] || 'data/alert-history.json'
@@ -50,6 +56,11 @@ async function shouldNotify(key: string): Promise<boolean> {
     return false
   }
   lastAlertKeys.set(key, now)
+  // Prune oldest entries beyond cap
+  if (lastAlertKeys.size > MAX_ALERT_HISTORY) {
+    const oldest = [...lastAlertKeys.entries()].sort((a, b) => a[1] - b[1])[0]
+    if (oldest) lastAlertKeys.delete(oldest[0])
+  }
   await saveAlertHistory()
   return true
 }
@@ -68,7 +79,7 @@ async function buildMessage(event: SourceHealthChangeEvent): Promise<string|null
   }
 
   if ((current.status === 'degraded' || current.status === 'cooldown') && (await shouldNotify(`${source}:${current.status}`))) {
-    return `Source ${source} ${current.status}: ${current.lastError ?? 'unknown error'}`
+    return `Source ${source} ${current.status}: ${sanitizeAlertMessage(current.lastError ?? 'unknown error')}`
   }
 
   // Anti-flap: Ignore recovery if we notified degraded/cooldown in the last 15 minutes
