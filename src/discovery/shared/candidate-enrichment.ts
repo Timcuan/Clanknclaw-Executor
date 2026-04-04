@@ -107,7 +107,7 @@ function buildRiskFlags(token: TrendingToken, intelligence: MarketIntelligence):
   if (token.holderCount > 0 && token.holderCount < MIN_HOLDER_COUNT) risks.push('thin_holder_base')
   if (token.crossSourceCount === 1) risks.push('single_source_signal')
   if ((token.themeTags ?? []).some((tag) => intelligence.avoidTags.includes(tag))) risks.push('cooling_meta')
-  if (token.needsNitterConfirmation) risks.push('needs_social_confirmation')
+  if (token.needsTwitterConfirmation) risks.push('needs_social_confirmation')
   return risks.slice(0, 4)
 }
 
@@ -211,7 +211,7 @@ function getRecommendedFeeMode(token: TrendingToken): FeeMode {
 
 function buildBlockers(token: TrendingToken, intelligence: MarketIntelligence): string[] {
   const blockers: string[] = []
-  if (token.needsNitterConfirmation) blockers.push('needs_social_confirmation')
+  if (token.needsTwitterConfirmation) blockers.push('needs_social_confirmation')
   if ((token.themeTags ?? []).some((tag) => intelligence.avoidTags.includes(tag))) blockers.push('cooling_meta')
   if ((token.deployUrgency ?? 'skip') === 'skip') blockers.push('timing_not_compelling')
   return blockers
@@ -297,10 +297,10 @@ export function computeDeployUrgency(token: TrendingToken): DeployUrgency {
   return 'skip'
 }
 
-function needsNitterConfirmation(token: TrendingToken): boolean {
+function needsTwitterConfirmation(token: TrendingToken): boolean {
   if (token.source === 'twitter' || token.source === 'base') return false
-  const nitterStatus = getSourceHealth().nitter.status
-  if (nitterStatus !== 'healthy') return false
+  const twitterStatus = getSourceHealth().twitter.status
+  if (twitterStatus !== 'healthy') return false
   return token.volume1h < 2000 && token.swaps1h < 8
 }
 
@@ -315,7 +315,7 @@ export function enrichCandidate(token: TrendingToken, intelligence: MarketIntell
     signalTier,
     deployUrgency,
     reasonCodes: buildReasonCodes(token),
-    needsNitterConfirmation: needsNitterConfirmation(token),
+    needsTwitterConfirmation: needsTwitterConfirmation(token),
     isExplicitDeploySignal: token.source === 'twitter' || isExplicitXTagged(token),
     themeTags: buildThemeTags(token),
     confidenceSummary: buildConfidenceSummary(token, signalTier, deployUrgency),

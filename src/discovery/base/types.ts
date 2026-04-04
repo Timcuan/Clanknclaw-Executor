@@ -1,12 +1,12 @@
-import type { TrendingToken } from '../../types.js'
+import type { TrendingToken } from "../../types.js";
 
 export interface BaseActivityLanes {
-  generatedAt: number
+  generatedAt: number;
   lanes: {
-    factoryPairs: TrendingToken[]
-    volumeBurst: TrendingToken[]
-    smartWalletIn: TrendingToken[]
-    xTagged: TrendingToken[]
-  }
-  merged: TrendingToken[]
+    factoryPairs: TrendingToken[];
+    volumeBurst: TrendingToken[];
+    smartWalletIn: TrendingToken[];
+    xTagged: TrendingToken[];
+  };
+  merged: TrendingToken[];
 }
