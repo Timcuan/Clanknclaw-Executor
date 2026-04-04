@@ -4,18 +4,27 @@ import {
   Activity, BarChart3, Settings, Shield,
   Terminal, Trash2, Wallet,
   AlertCircle, CheckCircle2,
-  Power, RefreshCw, 
-  LogOut, Database, Globe, Zap, 
-  ArrowUpRight, ArrowDownRight, History, Share2
+  Power, RefreshCw,
+  LogOut, Database, Globe, Zap,
+  ArrowUpRight, ArrowDownRight, History, Share2,
+  Search, SlidersHorizontal
 } from 'lucide-react'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { useWs } from './hooks/useWs.js'
+import { Overview } from './pages/Overview.js'
+import { Tokens as TokensPage2 } from './pages/Tokens.js'
+import { Screener } from './pages/Screener.js'
+import { Logs as LogsPage2 } from './pages/Logs.js'
+import { Config } from './pages/Config.js'
+import { Ipfs as IpfsPage2 } from './pages/Ipfs.js'
+import { Control } from './pages/Control.js'
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-const PAGES = ['Overview', 'Rewards', 'Whales', 'Tokens', 'Logs', 'AI Config', 'IPFS'] as const
+const PAGES = ['Overview', 'Rewards', 'Whales', 'Tokens', 'Screener', 'Logs', 'AI Config', 'IPFS', 'Control'] as const
 type Page = (typeof PAGES)[number]
 
 interface SystemState {
@@ -80,9 +89,11 @@ function Sidebar({ activePage, setPage }: { activePage: Page, setPage: (p: Page)
         { label: 'Rewards', icon: Wallet },
         { label: 'Whales', icon: Globe },
         { label: 'Tokens', icon: BarChart3 },
+        { label: 'Screener', icon: Search },
         { label: 'Logs', icon: Terminal },
         { label: 'AI Config', icon: Settings },
         { label: 'IPFS', icon: Database },
+        { label: 'Control', icon: SlidersHorizontal },
     ]
 
     return (
@@ -720,12 +731,15 @@ function App() {
                 <div className="flex-1 overflow-y-auto p-8 relative">
                     {state ? (
                         <>
+                            {page === 'Overview' && <Overview state={state} />}
                             {page === 'Rewards' && <RewardsPage />}
                             {page === 'Whales' && <WhalesPage state={state} />}
                             {page === 'Tokens' && <TokensPage />}
+                            {page === 'Screener' && <Screener state={state} />}
                             {page === 'Logs' && <LogsPage />}
                             {page === 'AI Config' && <ConfigPage />}
                             {page === 'IPFS' && <IpfsPage />}
+                            {page === 'Control' && <Control state={state} />}
                         </>
                     ) : (
                         <div className="p-12 animate-pulse text-muted-foreground">Synchronizing with cluster state...</div>
