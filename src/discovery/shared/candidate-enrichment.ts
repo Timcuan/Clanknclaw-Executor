@@ -2,6 +2,7 @@ import { buildNarrativeHints } from '../../narrative-intelligence.js'
 import { getSourceHealth } from '../../source-health.js'
 import type { DeployUrgency, FeeMode, LaunchStyle, MarketIntelligence, PredictedPattern, SelectionVerdict, SignalTier, ThesisType, TrendingToken } from '../../types.js'
 import { hasFreshSignal, isPromisingBaseBurst, isWeakOnchainSignal } from '../../tools/tool-utils.js'
+import { isExplicitXTagged } from '../base/lanes.js'
 import { fetchBaseSource } from '../../contract-extractor.js'
 import { analyzeContract } from '../../contract-analyzer.js'
 
@@ -315,7 +316,7 @@ export function enrichCandidate(token: TrendingToken, intelligence: MarketIntell
     deployUrgency,
     reasonCodes: buildReasonCodes(token),
     needsNitterConfirmation: needsNitterConfirmation(token),
-    isExplicitDeploySignal: token.source === 'twitter' || (token.themeTags ?? []).includes('bankrbot'),
+    isExplicitDeploySignal: token.source === 'twitter' || isExplicitXTagged(token),
     themeTags: buildThemeTags(token),
     confidenceSummary: buildConfidenceSummary(token, signalTier, deployUrgency),
   }

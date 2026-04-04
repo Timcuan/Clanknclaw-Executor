@@ -20,6 +20,7 @@ export const RelayCandidateSchema = z.object({
   priceChange1h: z.number(),
   source: z.enum(["twitter", "base", "gmgn", "pumpfun"]),
   originEvidence: z.array(z.string()).optional(),
+  themeTags: z.array(z.string()).optional(),
   signalTimestamp: z.number().optional(),
   imageUrl: z.string().optional(),
   description: z.string().optional(),

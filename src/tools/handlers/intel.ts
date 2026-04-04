@@ -1,16 +1,11 @@
-import { state } from '../../state.js'
-import { trackedWallets } from '../../tracked-wallets.js'
-import { tokenMemory } from '../../token-memory.js'
 import { candidateMemory } from '../../candidate-memory.js'
-import { buildMarketIntelligence } from '../../market-intelligence.js'
 import { getSourceHealth } from '../../source-health.js'
-import { resolveTokenMetadata } from '../../metadata-resolver.js'
 import { fetchRelayShortlist, isRelayEnabled } from '../../relay-client.js'
 import { persistRuntimeHealthSnapshot } from '../../runtime-health.js'
 import { searchNitter } from '../nitter.js'
 import { buildBaseFlowPayload, buildCandidateBoard, buildCopycatBoard, getCandidateKey } from '../candidate-board.js'
-import { fetchGmgnTokenData, fetchTokensBySymbol } from '../screening.js'
-import { MAX_BASE_SHORTLIST_RESULTS, MAX_TRENDING_RESULTS, MAX_TWEETS_RETURNED, getStringArg, getStringArrayArg } from '../tool-utils.js'
+import { fetchTokensBySymbol } from '../screening.js'
+import { MAX_BASE_SHORTLIST_RESULTS, MAX_TRENDING_RESULTS, getStringArg, getStringArrayArg } from '../tool-utils.js'
 import type { ToolHandler } from '../executor.js'
 import type { TrendingToken } from '../../types.js'
 import type { RelayFetchResult } from '../../relay-client.js'
@@ -72,6 +67,7 @@ function toRelayTrendingToken(candidate: {
   priceChange1h: number
   source: string
   originEvidence?: string[] | undefined
+  themeTags?: string[] | undefined
   signalTimestamp?: number | undefined
   imageUrl?: string | undefined
   description?: string | undefined
@@ -94,6 +90,7 @@ function toRelayTrendingToken(candidate: {
     source: (['gmgn', 'pumpfun', 'twitter', 'base'].includes(candidate.source) ? candidate.source : 'gmgn') as TrendingToken['source'],
   }
   if (candidate.originEvidence !== undefined) token.originEvidence = candidate.originEvidence
+  if (candidate.themeTags !== undefined) token.themeTags = candidate.themeTags
   if (candidate.signalTimestamp !== undefined) token.signalTimestamp = candidate.signalTimestamp
   if (candidate.imageUrl !== undefined) token.imageUrl = candidate.imageUrl
   if (candidate.description !== undefined) token.description = candidate.description

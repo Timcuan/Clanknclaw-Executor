@@ -35,10 +35,15 @@ export function hasSmartWalletEvidence(token: TrendingToken, wallets: TrackedWal
 
 export function isExplicitXTagged(token: TrendingToken): boolean {
   const tags = new Set((token.themeTags ?? []).map((tag) => tag.toLowerCase()))
+  const evidence = new Set((token.originEvidence ?? []).map((item) => item.toLowerCase()))
   return (
     tags.has('x_tag_bankr') ||
     tags.has('x_tag_clanker') ||
     tags.has('bankrbot') ||
-    tags.has('clankerdeploy')
+    tags.has('clankerdeploy') ||
+    evidence.has('x_tag_bankr') ||
+    evidence.has('x_tag_clanker') ||
+    evidence.has('bankrbot') ||
+    evidence.has('clankerdeploy')
   )
 }

@@ -22,13 +22,55 @@ function getNitterInstances(): string[] {
 
 let currentInstanceIndex = 0
 
+interface InstanceStatus {
+  url: string
+  failCount: number
+  lastFailAt: number | null
+}
+
+const instanceStats = new Map<string, InstanceStatus>()
+
 function getNextInstance(): string {
-  const instances = getNitterInstances()
-  const nextIndex = (currentInstanceIndex + 1) % instances.length
-  currentInstanceIndex = nextIndex
-  const instance = instances[nextIndex]
-  // biome-ignore lint/style/noNonNullAssertion: <index is bounded by modulo>
+  const allInstances = getNitterInstances()
+  const now = Date.now()
+  const cooldownMs = 5 * 60_000 // 5m cooldown
+
+  // Initialize stats for any new instances
+  for (const url of allInstances) {
+    if (!instanceStats.has(url)) {
+      instanceStats.set(url, { url, failCount: 0, lastFailAt: null })
+    }
+  }
+
+  // Filter for healthy instances
+  const healthy = allInstances.filter((url: string) => {
+    const stats = instanceStats.get(url)
+    if (!stats?.lastFailAt) return true
+    return now - stats.lastFailAt > cooldownMs || stats.failCount < 3
+  })
+
+  // fallback to all if none are "healthy"
+  const pool = healthy.length > 0 ? healthy : allInstances
+  const instance = pool[currentInstanceIndex % pool.length]
+  currentInstanceIndex = (currentInstanceIndex + 1) % pool.length
+  // biome-ignore lint/style/noNonNullAssertion: <index is bounded by pool size>
   return instance!
+}
+
+function markInstanceFailure(url: string) {
+  const stats = instanceStats.get(url)
+  if (stats) {
+    stats.failCount++
+    stats.lastFailAt = Date.now()
+  }
+}
+
+function markInstanceSuccess(url: string) {
+  const stats = instanceStats.get(url)
+  if (stats) {
+    stats.failCount = 0
+    stats.lastFailAt = null
+  }
 }
 
 export interface NitterSignal {
@@ -63,14 +105,17 @@ async function fetchNitterRss(query: string): Promise<NitterSignal[]> {
 
       if (!res.ok) {
         lastError = `HTTP ${res.status}`
+        markInstanceFailure(instance)
         continue
       }
 
       const xml = await res.text()
+      markInstanceSuccess(instance)
       sourceHealth.markSuccess('nitter')
       return parseNitterRss(xml)
     } catch (err) {
       lastError = err instanceof Error ? err.message : 'Unknown error'
+      markInstanceFailure(instance)
       continue
     }
   }
@@ -203,21 +248,16 @@ async function fetchSocialDeploySignalsInternal(
   options: SocialSignalFetchOptions,
 ): Promise<TrendingToken[]> {
   const signals = await fetchNitterRss(query)
-  const unseenSignals = options.markSeen === false
-    ? signals
-    : signals.filter(async (s) => (await socialSignalMemory.filterUnseen([s.id])).length > 0)
+  const allIds = signals.map(s => s.id)
+  const unseenIds = options.markSeen === false
+    ? allIds
+    : await socialSignalMemory.filterUnseen(allIds)
     
+  const unseenSignals = signals.filter(s => unseenIds.includes(s.id))
   if (unseenSignals.length === 0) return []
 
-  // Final confirmation of unseen IDs (avoiding potential filter issues)
-  const unseenIds = options.markSeen === false
-    ? unseenSignals.map(s => s.id)
-    : await socialSignalMemory.filterUnseen(unseenSignals.map(s => s.id))
-  
-  const targetSignals = unseenSignals.filter(s => unseenIds.includes(s.id))
-  if (targetSignals.length === 0) return []
-
   // LLM-powered extraction in batch
+  const targetSignals = unseenSignals
   const extractionResults = await batchExtractDeploymentParameters(targetSignals.map(s => s.text))
   
   const freshSignals: TrendingToken[] = []

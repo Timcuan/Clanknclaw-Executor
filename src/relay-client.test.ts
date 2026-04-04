@@ -75,6 +75,44 @@ describe("relay client", () => {
     );
   });
 
+  it("parses themeTags from relay candidates", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        version: 1,
+        generatedAt: Date.now(),
+        expiresAt: Date.now() + 300_000,
+        collector: "relay",
+        sourceHealth: { gmgn: "healthy", nitter: "healthy", farcaster: "idle" },
+        candidates: [
+          {
+            chain: "base",
+            address: "0x123",
+            symbol: "XTAG",
+            name: "XTag Token",
+            volume1h: 5000,
+            swaps1h: 20,
+            holderCount: 50,
+            marketCap: 100000,
+            priceChange1h: 5,
+            source: "twitter",
+            themeTags: ["x_tag_bankr", "meme"],
+          },
+        ],
+      }),
+    });
+
+    const { fetchRelayShortlist } = await import("./relay-client.js");
+    const result = await fetchRelayShortlist({
+      env: { EXECUTOR_RELAY_ENABLED: "true", EXECUTOR_RELAY_URL: "https://relay.io" },
+      fetchImpl: mockFetch,
+    });
+
+    expect(result.status).toBe("success");
+    expect(result.payload?.candidates[0]?.themeTags).toContain("x_tag_bankr");
+    expect(result.payload?.candidates[0]?.themeTags).toContain("meme");
+  });
+
   it("accepts 'soft-stale' relay payloads within grace period", async () => {
     mockFetch.mockResolvedValue({
       ok: true,
