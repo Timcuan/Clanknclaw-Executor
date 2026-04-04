@@ -3,7 +3,7 @@ import { loadJsonConfigFile } from "./file-utils.js";
 
 export const CrosschainThresholdsPolicySchema = z.object({
   minVolume1h: z.number().default(10000),
-  minSwaps1h: z.number().int().nonnegative().default(20),
+  minSwaps1h: z.number().int().nonnegative().default(15),
   maxLaneSize: z.number().int().positive().default(25),
   freshnessMinutes: z.number().int().positive().default(90),
   chains: z.array(z.enum(["solana", "bsc"])).default(["solana", "bsc"]),

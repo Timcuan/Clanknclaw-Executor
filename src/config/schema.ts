@@ -2,6 +2,14 @@ import { z } from "zod";
 
 export const ScreeningConfigSchema = z.object({
   minVolume1h: z.number().default(5000),
+  /**
+   * Minimum 1-hour swap count for a token to pass screening.
+   * This value is injected into the LLM system prompt as a hard gate.
+   * Runtime data-source pre-filters (e.g. fetchDexscreenerLatestProfiles) use
+   * their own lower thresholds as OR-conditions with minVolume; those are
+   * intentionally looser so borderline tokens still reach the LLM for judgment.
+   * CrosschainThresholdsPolicySchema.minSwaps1h mirrors this for crosschain lanes.
+   */
   minSwaps1h: z.number().default(15),
   minHolderCount: z.number().default(50),
   minTwitterEngagement: z.number().default(200),
