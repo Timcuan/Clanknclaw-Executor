@@ -1,5 +1,5 @@
 import { Markup, Telegraf } from "telegraf";
-import { getConfig, saveConfig } from "./config.js";
+import { getConfig } from "./config.js";
 import { createLogger } from "./logger.js";
 import { resolveTokenMetadata } from "./metadata-resolver.js";
 import {
@@ -196,6 +196,8 @@ interface DeployNotifParams {
   trackedWallet: string;
   sourceChain: string;
   signal: string;
+  description?: string;
+  imageUrl?: string;
 }
 
 export async function sendDeployNotification(params: DeployNotifParams): Promise<void> {
@@ -204,7 +206,8 @@ export async function sendDeployNotification(params: DeployNotifParams): Promise
 
   const text = [
     renderCard(`🚀 DEPLOYED · $${symbol}`, [
-      `<i>${name}</i>`,
+      `<b>${name}</b>`,
+      params.description ? `<i>${params.description}</i>` : `<i>Autonomous Clanker Frontrun</i>`,
       "",
       renderKeyValue("Route", `${src} ${sourceChain.toUpperCase()} → 🔵 BASE`),
       renderKeyValue("Signal", `<code>${signal}</code>`),
@@ -213,18 +216,19 @@ export async function sendDeployNotification(params: DeployNotifParams): Promise
     ]),
   ].join("");
 
-  const keyboard = Markup.inlineKeyboard([
+  const buttons = [
     [
       Markup.button.url("🌐 Clanker", `https://www.clanker.world/clanker/${address}`),
-      Markup.button.url("📈 Dexscreener", `https://dexscreener.com/base/${address}`),
+      Markup.button.url("📊 GMGN", `https://gmgn.ai/base/token/${address}`),
     ],
+    ...(params.imageUrl ? [[Markup.button.url("🖼️ View Image", params.imageUrl)]] : []),
     [
       Markup.button.url("🔍 Basescan", `https://basescan.org/token/${address}`),
       Markup.button.callback("💰 Claim Fees", `claim_${address}`),
     ],
-  ]);
+  ];
 
-  await sendAutonomousMessage(text, "action", keyboard);
+  await sendAutonomousMessage(text, "action", Markup.inlineKeyboard(buttons));
 }
 
 export async function sendFeesClaimedNotification(

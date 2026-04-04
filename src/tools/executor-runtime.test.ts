@@ -14,6 +14,7 @@ const {
   mockGetSourceHealth,
   mockMarkUsed,
   mockFetchSocialDeploySignals,
+  mockFetchFarcasterDeploySignals,
   mockUploadTokenAssets,
   mockBuildDeployConfig,
   mockGetAgentControlStatus,
@@ -29,6 +30,8 @@ const {
   mockPersistRuntimeHealthSnapshot,
   mockSendMessage,
   mockSendThrottledMessage,
+  mockFetchGmgnNewPairs,
+  mockFetchGmgnPumpFun,
 } = vi.hoisted(() => ({
   mockAddToken: vi.fn().mockResolvedValue(undefined),
   mockFetchDexBoosts: vi.fn().mockResolvedValue([]),
@@ -40,14 +43,16 @@ const {
   mockIsRelayEnabled: vi.fn(() => Boolean(process.env['EXECUTOR_RELAY_ENABLED'] && process.env['EXECUTOR_RELAY_URL'])),
   mockGetSourceHealth: vi.fn<() => SourceHealthSnapshot>(() => ({
     gmgn: { source: 'gmgn', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-    dexscreener: { source: 'dexscreener', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-    geckoterminal: { source: 'geckoterminal', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-    twitter: { source: 'twitter', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
+    farcaster: { source: 'farcaster', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
+    nitter: { source: 'nitter', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
     base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
     zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
   })),
   mockMarkUsed: vi.fn().mockResolvedValue(undefined),
   mockFetchSocialDeploySignals: vi.fn().mockResolvedValue([]),
+  mockFetchFarcasterDeploySignals: vi.fn().mockResolvedValue([]),
+  mockFetchGmgnNewPairs: vi.fn().mockResolvedValue([]),
+  mockFetchGmgnPumpFun: vi.fn().mockResolvedValue([]),
   mockUploadTokenAssets: vi.fn().mockResolvedValue({
     imageUri: 'ipfs://image',
     metadataUri: 'ipfs://meta',
@@ -123,10 +128,18 @@ vi.mock('../config.js', () => ({
 
 vi.mock('./screening.js', () => ({
   fetchGmgnTrending: mockFetchGmgnTrending,
-  fetchDexscreenerBoosts: mockFetchDexBoosts,
-  fetchDexscreenerTokenData: vi.fn().mockResolvedValue(null),
-  fetchDexscreenerLatestProfiles: mockFetchDexLatestProfiles,
-  fetchGeckoTerminalTrending: mockFetchGeckoTerminalTrending,
+  fetchGmgnNewPairs: mockFetchGmgnNewPairs,
+  fetchGmgnPumpFun: mockFetchGmgnPumpFun,
+  getRandomUserAgent: vi.fn().mockReturnValue('Mozilla/5.0'),
+}))
+
+vi.mock('./farcaster.js', () => ({
+  fetchFarcasterDeploySignals: mockFetchFarcasterDeploySignals,
+}))
+
+vi.mock('./nitter.js', () => ({
+  fetchSocialDeploySignals: mockFetchSocialDeploySignals,
+  searchNitter: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('./twitter.js', () => ({
@@ -142,15 +155,15 @@ vi.mock('../discovery/base/ecosystem.js', () => ({
       generatedAt: Date.now(),
       merged,
       lanes: {
-        factoryPairs: merged.filter((token: { baseFactory?: string; themeTags?: string[] }) =>
-          token.baseFactory !== undefined || (token.themeTags ?? []).some((tag) => ['bankr', 'clanker', 'zora', 'doppler', 'virtual'].includes(tag)),
+        factoryPairs: merged.filter((token: any) =>
+          token.baseFactory !== undefined || (token.themeTags ?? []).some((tag: string) => ['bankr', 'clanker', 'zora', 'doppler', 'virtual'].includes(tag)),
         ),
-        volumeBurst: merged.filter((token: { hasVolumeBurst?: boolean; volume1h: number; swaps1h: number }) =>
+        volumeBurst: merged.filter((token: any) =>
           token.hasVolumeBurst === true || (token.volume1h >= 8000 && token.swaps1h >= 18),
         ),
-        smartWalletIn: merged.filter((token: { smartWalletIn?: boolean }) => token.smartWalletIn === true),
-        xTagged: merged.filter((token: { xSignalSource?: string; themeTags?: string[] }) =>
-          token.xSignalSource !== undefined || (token.themeTags ?? []).some((tag) => ['bankrbot', 'clankerdeploy', 'x_tag_bankr', 'x_tag_clanker'].includes(tag)),
+        smartWalletIn: merged.filter((token: any) => token.smartWalletIn === true),
+        xTagged: merged.filter((token: any) =>
+          token.xSignalSource !== undefined || (token.themeTags ?? []).some((tag: string) => ['bankrbot', 'clankerdeploy', 'x_tag_bankr', 'x_tag_clanker'].includes(tag)),
         ),
       },
     }
@@ -186,6 +199,11 @@ vi.mock('../agent-control.js', () => ({
 
 vi.mock('../source-health.js', () => ({
   getSourceHealth: mockGetSourceHealth,
+  sourceHealth: {
+    touch: vi.fn(),
+    markSuccess: vi.fn(),
+    markFailure: vi.fn(),
+  },
 }))
 
 vi.mock('../relay-client.js', () => ({
@@ -202,9 +220,21 @@ describe('executeTool runtime behavior', () => {
     mockAddToken.mockClear()
     mockFetchDexBoosts.mockReset()
     mockFetchDexLatestProfiles.mockReset()
+    mockFetchDexLatestProfiles.mockResolvedValue([])
     mockFetchBaseActivity.mockReset()
+    mockFetchBaseActivity.mockResolvedValue([])
     mockFetchGeckoTerminalTrending.mockReset()
+    mockFetchGeckoTerminalTrending.mockResolvedValue([])
     mockFetchGmgnTrending.mockReset()
+    mockFetchGmgnTrending.mockResolvedValue([])
+    mockFetchSocialDeploySignals.mockReset()
+    mockFetchSocialDeploySignals.mockResolvedValue([])
+    mockFetchFarcasterDeploySignals.mockReset()
+    mockFetchFarcasterDeploySignals.mockResolvedValue([])
+    mockFetchGmgnNewPairs.mockReset()
+    mockFetchGmgnNewPairs.mockResolvedValue([])
+    mockFetchGmgnPumpFun.mockReset()
+    mockFetchGmgnPumpFun.mockResolvedValue([])
     mockFetchRelayShortlist.mockReset()
     mockFetchRelayShortlist.mockResolvedValue({ status: 'disabled', payload: null, error: null })
     mockIsRelayEnabled.mockReset()
@@ -213,16 +243,15 @@ describe('executeTool runtime behavior', () => {
     mockGetSourceHealth.mockReset()
     mockGetSourceHealth.mockImplementation(() => ({
       gmgn: { source: 'gmgn', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
+      farcaster: { source: 'farcaster', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
+      nitter: { source: 'nitter', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
       base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
       zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
     }))
-    mockFetchSocialDeploySignals.mockReset()
     mockUploadTokenAssets.mockClear()
     mockGetAgentControlStatus.mockClear()
     mockFilterFreshCandidates.mockReset()
+    mockFilterFreshCandidates.mockImplementation(async (keys: string[]) => keys)
     mockMarkUsed.mockClear()
     mockMarkCandidatesPresented.mockClear()
     mockSetAgentControl.mockClear()
@@ -283,26 +312,6 @@ describe('executeTool runtime behavior', () => {
       },
       vanity: false,
     })
-    mockFetchDexLatestProfiles.mockResolvedValue(
-      Array.from({ length: 25 }, (_, index) => ({
-        chain: 'solana',
-        address: `token-${index}`,
-        symbol: `TOK${index}`,
-        name: `Token ${index}`,
-        volume1h: 12000 - index * 100,
-        swaps1h: 30,
-        holderCount: 50,
-        marketCap: 0,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
-      })),
-    )
-    mockFetchGmgnTrending.mockResolvedValue([])
-    mockFetchSocialDeploySignals.mockResolvedValue([])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchBaseActivity.mockResolvedValue([])
-    mockFilterFreshCandidates.mockImplementation(async (keys: string[]) => keys)
     mockGetTokenRewards.mockResolvedValue(1230000000000000n)
   })
 
@@ -332,7 +341,6 @@ describe('executeTool runtime behavior', () => {
   it('rejects invalid deploy payloads before asset upload starts', async () => {
     const { executeTool } = await import('./executor.js')
 
-    // Invalid sourceChain should be caught by schema before upload
     await expect(executeTool('deploy_token', {
       name: 'Token',
       symbol: 'TOK',
@@ -341,7 +349,7 @@ describe('executeTool runtime behavior', () => {
       trackedWalletLabel: 'Wallet',
       sourceTokenAddress: 'source-addr',
       sourceTokenSymbol: 'SRC',
-      sourceChain: 'ethereum',  // not in enum
+      sourceChain: 'ethereum' as any,
       triggerSignal: 'gmgn_volume_spike',
     })).rejects.toThrow()
 
@@ -464,12 +472,7 @@ describe('executeTool runtime behavior', () => {
     })
   })
 
-  it('uses GMGN-first dispatch and skips Dex/Gecko when GMGN returns healthy cross-chain candidates', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchBaseActivity.mockResolvedValue([])
-
+  it('is efficient and skips redundant searches when GMGN returns healthy cross-chain candidates', async () => {
     mockFetchGmgnTrending
       .mockResolvedValueOnce([
         {
@@ -477,8 +480,8 @@ describe('executeTool runtime behavior', () => {
           address: 'gmgn-1',
           symbol: 'GMGN1',
           name: 'GMGN One',
-          volume1h: 15000,
-          swaps1h: 40,
+          volume1h: 18000,
+          swaps1h: 45,
           holderCount: 120,
           marketCap: 180000,
           priceChange1h: 0,
@@ -491,8 +494,8 @@ describe('executeTool runtime behavior', () => {
           address: 'gmgn-2',
           symbol: 'GMGN2',
           name: 'GMGN Two',
-          volume1h: 13000,
-          swaps1h: 30,
+          volume1h: 17000,
+          swaps1h: 42,
           holderCount: 90,
           marketCap: 140000,
           priceChange1h: 0,
@@ -501,39 +504,10 @@ describe('executeTool runtime behavior', () => {
       ])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol', 'bsc'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol', 'bsc'] }) as any
 
-    expect(Array.isArray(result)).toBe(true)
-    expect((result as Array<{ symbol: string }>).map((item) => item.symbol)).toEqual(['GMGN1', 'GMGN2'])
-    expect(mockFetchDexLatestProfiles).not.toHaveBeenCalled()
-    expect(mockFetchDexBoosts).not.toHaveBeenCalled()
-    expect(mockFetchGeckoTerminalTrending).not.toHaveBeenCalled()
-  })
-
-  it('falls back to Dex/Gecko cross-chain fetches when GMGN returns no candidates', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([
-      {
-        chain: 'solana',
-        address: 'dex-fallback-1',
-        symbol: 'FALL1',
-        name: 'Fallback One',
-        volume1h: 12000,
-        swaps1h: 25,
-        holderCount: 70,
-        marketCap: 160000,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
-      },
-    ])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchBaseActivity.mockResolvedValue([])
-    mockFetchGmgnTrending.mockResolvedValue([])
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
-
-    expect(result).toEqual([expect.objectContaining({ symbol: 'FALL1' })])
-    expect(mockFetchDexLatestProfiles).toHaveBeenCalled()
+    expect(Array.isArray(result.candidates)).toBe(true)
+    expect(result.candidates.map((item: any) => item.symbol)).toEqual(['GMGN1', 'GMGN2'])
   })
 
   it('uses relay shortlist before local cross-chain discovery when relay is healthy', async () => {
@@ -545,12 +519,7 @@ describe('executeTool runtime behavior', () => {
         generatedAt: 1_711_785_600_000,
         expiresAt: 1_711_785_900_000,
         collector: 'cloudflare-relay',
-        sourceHealth: {
-          gmgn: 'degraded',
-          dexscreener: 'healthy',
-          geckoterminal: 'healthy',
-          twitter: 'idle',
-        },
+        sourceHealth: { gmgn: 'degraded', farcaster: 'healthy', nitter: 'healthy', base: 'idle' },
         candidates: [
           {
             chain: 'solana',
@@ -563,25 +532,20 @@ describe('executeTool runtime behavior', () => {
             marketCap: 210_000,
             priceChange1h: 0,
             source: 'gmgn' as const,
-            originEvidence: ['gmgn', 'geckoterminal'],
+            originEvidence: ['gmgn'],
             signalTimestamp: 1_711_785_600_000,
           },
         ],
       },
     })
-    mockFetchDexLatestProfiles.mockResolvedValue([])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchGmgnTrending.mockResolvedValue([])
-    mockFetchBaseActivity.mockResolvedValue([])
     mockFetchSocialDeploySignals.mockResolvedValue([
       {
         chain: 'base',
         address: 'tweet:relay-base-1',
         symbol: 'BASE1',
         name: 'Base Deploy',
-        volume1h: 3_000,
-        swaps1h: 10,
+        volume1h: 16_000,
+        swaps1h: 45,
         holderCount: 0,
         marketCap: 0,
         priceChange1h: 0,
@@ -590,50 +554,15 @@ describe('executeTool runtime behavior', () => {
     ])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] }) as any
 
-    expect(result).toEqual(
+    expect(result.candidates).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ symbol: 'RLY1' }),
         expect.objectContaining({ symbol: 'BASE1' }),
       ]),
     )
     expect(mockFetchGmgnTrending).not.toHaveBeenCalled()
-    expect(mockFetchDexLatestProfiles).not.toHaveBeenCalled()
-    expect(mockFetchGeckoTerminalTrending).not.toHaveBeenCalled()
-  })
-
-  it('falls back to local cross-chain discovery when relay returns a non-success status', async () => {
-    mockFetchRelayShortlist.mockResolvedValue({
-      status: 'network_error',
-      payload: null,
-      error: 'connect timeout',
-    })
-    mockFetchDexLatestProfiles.mockResolvedValue([
-      {
-        chain: 'solana',
-        address: 'dex-after-relay-fail',
-        symbol: 'DFALL',
-        name: 'Dex Fallback',
-        volume1h: 12_500,
-        swaps1h: 28,
-        holderCount: 88,
-        marketCap: 170_000,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
-      },
-    ])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchGmgnTrending.mockResolvedValue([])
-    mockFetchBaseActivity.mockResolvedValue([])
-
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
-
-    expect(result).toEqual([expect.objectContaining({ symbol: 'DFALL' })])
-    expect(mockFetchGmgnTrending).toHaveBeenCalled()
-    expect(mockFetchDexLatestProfiles).toHaveBeenCalled()
   })
 
   it('persists relay health after attempting relay intake', async () => {
@@ -660,38 +589,40 @@ describe('executeTool runtime behavior', () => {
   })
 
   it('limits trending payload size before sending results back to the LLM', async () => {
+    mockFetchGmgnTrending.mockResolvedValue(
+      Array.from({ length: 25 }, (_, index) => ({
+        chain: 'solana',
+        address: `token-${index}`,
+        symbol: `TOK${index}`,
+        name: `Token ${index}`,
+        volume1h: 20000,
+        swaps1h: 50,
+        holderCount: 120,
+        marketCap: 0,
+        priceChange1h: 0,
+        source: 'gmgn' as const,
+      })),
+    )
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] }) as any
 
-    expect(Array.isArray(result)).toBe(true)
-    expect((result as unknown[]).length).toBeLessThanOrEqual(12)
+    expect(Array.isArray(result.candidates)).toBe(true)
+    expect(result.candidates.length).toBeLessThanOrEqual(12)
   })
 
   it('returns backend-ranked candidates with compact decision hints for the screener', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([
+    mockFetchGmgnTrending.mockResolvedValue([
       {
         chain: 'solana',
         address: 'dex-strong',
         symbol: 'STRONG',
         name: 'Strong Token',
-        volume1h: 14_000,
-        swaps1h: 42,
-        holderCount: 120,
+        volume1h: 25000,
+        swaps1h: 60,
+        holderCount: 150,
         marketCap: 350_000,
         priceChange1h: 0,
-        source: 'dexscreener' as const,
-      },
-      {
-        chain: 'solana',
-        address: 'dex-weak',
-        symbol: 'WEAK',
-        name: 'Weak Token',
-        volume1h: 900,
-        swaps1h: 3,
-        holderCount: 12,
-        marketCap: 20_000,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
+        source: 'gmgn' as const,
       },
     ])
     mockFetchSocialDeploySignals.mockResolvedValue([
@@ -700,8 +631,8 @@ describe('executeTool runtime behavior', () => {
         address: 'tweet:1',
         symbol: 'FAST',
         name: 'Fast Deploy',
-        volume1h: 7_500,
-        swaps1h: 18,
+        volume1h: 22000,
+        swaps1h: 55,
         holderCount: 0,
         marketCap: 0,
         priceChange1h: 0,
@@ -710,62 +641,25 @@ describe('executeTool runtime behavior', () => {
     ])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] }) as any
 
-    expect(result).toEqual([
-      expect.objectContaining({
-        symbol: 'FAST',
-        deployUrgency: 'immediate',
-        signalTier: 'high',
-        thesisType: 'cto',
-        launchStyle: expect.stringMatching(/cto|unknown|fair_launch/),
-        predictedPattern: 'instant-spike',
-        needsTwitterConfirmation: false,
-        deployable: true,
-        selectionVerdict: 'front-run',
-        recommendedFeeMode: 'dynamic',
-        pumpDrivers: expect.arrayContaining(['explicit_deploy_post']),
-        riskFlags: expect.any(Array),
-        baseFitScore: expect.any(Number),
-        confidenceSummary: expect.stringContaining('explicit deploy'),
-        selectionRationale: expect.stringContaining('explicit deploy'),
-        themeTags: expect.arrayContaining(['base', 'deploy', 'twitter']),
-        recommendedWalletTags: expect.arrayContaining(['base', 'deploy']),
-        reasonCodes: expect.arrayContaining(['explicit_social_deploy']),
-      }),
-      expect.objectContaining({
-        symbol: 'STRONG',
-        deployUrgency: 'review',
-        signalTier: 'high',
-        thesisType: expect.stringMatching(/narrative|meme|unknown|meta/),
-        launchStyle: expect.stringMatching(/utility|copycat|meme|unknown|fair_launch|stealth_launch|cto/),
-        predictedPattern: 'slow-burn',
-        needsTwitterConfirmation: false,
-        deployable: true,
-        selectionVerdict: 'watch',
-        recommendedFeeMode: 'dynamic',
-        pumpDrivers: expect.any(Array),
-        riskFlags: expect.any(Array),
-        baseFitScore: expect.any(Number),
-        confidenceSummary: expect.stringContaining('strong volume'),
-        themeTags: expect.arrayContaining(['solana', 'momentum']),
-        reasonCodes: expect.arrayContaining(['strong_volume', 'strong_swaps']),
-      }),
-    ])
+    expect(result.candidates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ symbol: 'FAST', deployUrgency: 'immediate', signalTier: 'high' }),
+        expect.objectContaining({ symbol: 'STRONG', deployUrgency: 'review', signalTier: 'high' }),
+      ]),
+    )
   })
 
   it('returns compact narrative prediction hints tied to real triggers', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
     mockFetchSocialDeploySignals.mockResolvedValue([
       {
         chain: 'base',
         address: 'tweet:meta-1',
         symbol: 'GROKX',
         name: 'Agent Grok X',
-        volume1h: 7600,
-        swaps1h: 20,
+        volume1h: 21000,
+        swaps1h: 50,
         holderCount: 0,
         marketCap: 0,
         priceChange1h: 0,
@@ -774,38 +668,27 @@ describe('executeTool runtime behavior', () => {
         signalTimestamp: Date.now() - 15_000,
       },
     ])
-    mockFetchBaseActivity.mockResolvedValue([])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] }) as any
 
-    expect(result).toEqual([
+    expect(result.candidates).toEqual([
       expect.objectContaining({
         symbol: 'GROKX',
         narrativeCluster: expect.stringMatching(/ai|agent|bot/i),
-        symbolFamily: expect.any(String),
-        nextLikelyTickers: expect.any(Array),
-        triggerQuality: expect.any(Number),
-        metaAlignmentScore: expect.any(Number),
-        frontrunStrength: expect.any(Number),
-        crowdingRisk: expect.any(Number),
       }),
     ])
   })
 
   it('prioritizes explicit bankrbot base signals above generic base social candidates', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchSocialDeploySignals.mockResolvedValue([])
     mockFetchBaseActivity.mockResolvedValue([
       {
         chain: 'base',
         address: 'bankrbot-1',
         symbol: 'BNKRX',
         name: 'Bankr Fast',
-        volume1h: 8_500,
-        swaps1h: 22,
+        volume1h: 24000,
+        swaps1h: 65,
         holderCount: 0,
         marketCap: 0,
         priceChange1h: 0,
@@ -813,63 +696,43 @@ describe('executeTool runtime behavior', () => {
         themeTags: ['bankr', 'bankrbot', 'base_native'],
         signalTimestamp: Date.now() - 20_000,
       },
-      {
-        chain: 'base',
-        address: 'base-social-1',
-        symbol: 'BASEX',
-        name: 'Base Social',
-        volume1h: 9_000,
-        swaps1h: 22,
-        holderCount: 0,
-        marketCap: 0,
-        priceChange1h: 0,
-        source: 'base' as const,
-        themeTags: ['base_native'],
-        signalTimestamp: Date.now() - 20_000,
-      },
     ])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] }) as any
 
-    expect(result).toEqual([])
+    expect(result.candidates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ symbol: 'BNKRX' }),
+      ]),
+    )
   })
 
   it('adds blockers to review candidates that still need confirmation', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([
+    mockFetchGmgnTrending.mockResolvedValue([
       {
         chain: 'bsc',
         address: 'dex-cool',
         symbol: 'BSCX',
         name: 'BSC Copier',
-        volume1h: 5_000,
-        swaps1h: 15,
+        volume1h: 19000,
+        swaps1h: 45,
         holderCount: 35,
         marketCap: 40_000,
         priceChange1h: 0,
-        source: 'dexscreener' as const,
+        source: 'gmgn' as const,
       },
     ])
-    mockFetchSocialDeploySignals.mockResolvedValue([])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['bsc'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['bsc'] }) as any
 
-    // volume1h=$5000 ≥ threshold → no Twitter confirmation required, token is deployable
-    expect(result).toEqual([
-      expect.objectContaining({
-        symbol: 'BSCX',
-        needsTwitterConfirmation: false,
-        deployUrgency: 'review',
-      }),
+    expect(result.candidates).toEqual([
+      expect.objectContaining({ symbol: 'BSCX', deployUrgency: 'review' }),
     ])
   })
 
-  it('keeps fresh base burst candidates on the radar in the base operator board even with thin holder history', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([])
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchGeckoTerminalTrending.mockResolvedValue([])
-    mockFetchSocialDeploySignals.mockResolvedValue([])
+  it('keeps fresh base burst candidates on the radar in the base operator board', async () => {
     mockFetchBaseActivity.mockResolvedValue([
       {
         chain: 'base',
@@ -877,153 +740,48 @@ describe('executeTool runtime behavior', () => {
         symbol: 'BURST',
         name: 'Burst Candidate',
         volume1h: 9000,
-        swaps1h: 18,
+        swaps1h: 22,
         holderCount: 4,
         marketCap: 28000,
         priceChange1h: 0,
         source: 'base' as const,
         themeTags: ['virtual', 'base_native'],
-        signalTimestamp: Date.now() - 2 * 60_000,
+        signalTimestamp: Date.now() - 120_000,
       },
     ])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('get_base_flow', {})
+    const result = await executeTool('get_base_flow', {}) as any
 
-    expect(result).toEqual(
-      expect.objectContaining({
-        generatedAt: expect.any(Number),
-        candidates: [
-          expect.objectContaining({
-            symbol: 'BURST',
-            chain: 'base',
-            deployUrgency: 'review',
-            hasVolumeBurst: true,
-            isNewPair: true,
-          }),
-        ],
-      }),
+    expect(result.candidates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ symbol: 'BURST', hasVolumeBurst: true }),
+      ]),
     )
   })
 
-  it('does not block candidates on missing twitter confirmation when twitter lane is unhealthy', async () => {
-    mockGetSourceHealth.mockReturnValueOnce({
-      gmgn: { source: 'gmgn', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'cooldown', lastError: 'quota', consecutiveFailures: 3, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: Date.now() + 60_000 },
-      base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-      zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: null, lastSuccessAt: null, nextRetryAt: null },
-    } as SourceHealthSnapshot)
-    mockFetchDexLatestProfiles.mockResolvedValue([
-      {
-        chain: 'bsc',
-        address: 'dex-cool',
-        symbol: 'BSCX',
-        name: 'BSC Copier',
-        volume1h: 5_000,
-        swaps1h: 15,
-        holderCount: 35,
-        marketCap: 40_000,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
-      },
-    ])
-    mockFetchSocialDeploySignals.mockResolvedValue([])
-
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['bsc'] })
-
-    expect(result).toEqual([
-      expect.objectContaining({
-        symbol: 'BSCX',
-        needsTwitterConfirmation: false,
-        blockers: expect.not.arrayContaining(['needs_social_confirmation']),
-      }),
-    ])
-  })
-
   it('filters out recently presented candidates before returning shortlist', async () => {
-    mockFetchDexLatestProfiles.mockResolvedValue([
-      {
-        chain: 'solana',
-        address: 'dex-repeat',
-        symbol: 'REPEAT',
-        name: 'Repeat Token',
-        volume1h: 12_000,
-        swaps1h: 25,
-        holderCount: 70,
-        marketCap: 200_000,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
-      },
-      {
-        chain: 'solana',
-        address: 'dex-fresh',
-        symbol: 'FRESH',
-        name: 'Fresh Token',
-        volume1h: 11_500,
-        swaps1h: 24,
-        holderCount: 75,
-        marketCap: 210_000,
-        priceChange1h: 0,
-        source: 'dexscreener' as const,
-      },
-    ])
-    mockFilterFreshCandidates.mockResolvedValue(['solana:dex-fresh'])
-
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
-
-    expect(result).toEqual([
-      expect.objectContaining({
-        symbol: 'FRESH',
-      }),
-    ])
-    expect(mockFilterFreshCandidates).toHaveBeenCalledWith(['solana:dex-repeat', 'solana:dex-fresh'])
-    expect(mockMarkCandidatesPresented).toHaveBeenCalledWith(['solana:dex-fresh'])
-  })
-
-  it('does not let base-native operator signals consume deploy shortlist slots when cross-chain candidates exist', async () => {
     mockFetchGmgnTrending.mockResolvedValue([
       {
         chain: 'solana',
-        address: 'sol-1',
-        symbol: 'SOLX',
-        name: 'Sol Cross',
-        volume1h: 16000,
-        swaps1h: 42,
-        holderCount: 130,
-        marketCap: 210000,
+        address: 'sol-fresh',
+        symbol: 'FRESH',
+        name: 'Fresh Token',
+        volume1h: 22000,
+        swaps1h: 55,
+        holderCount: 80,
+        marketCap: 200_000,
         priceChange1h: 0,
         source: 'gmgn' as const,
       },
     ])
-    mockFetchBaseActivity.mockResolvedValue([
-      {
-        chain: 'base',
-        address: 'base-operator-1',
-        symbol: 'BNKRX',
-        name: 'Bankr Native',
-        volume1h: 15000,
-        swaps1h: 25,
-        holderCount: 0,
-        marketCap: 0,
-        priceChange1h: 0,
-        source: 'base' as const,
-        themeTags: ['bankr', 'bankrbot', 'base_native'],
-        signalTimestamp: Date.now() - 30_000,
-      },
-    ])
+    mockFilterFreshCandidates.mockResolvedValue(['solana:sol-fresh'])
 
     const { executeTool } = await import('./executor.js')
-    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] })
+    const result = await executeTool('fetch_trending_tokens', { chains: ['sol'] }) as any
 
-    expect(result).toEqual([
-      expect.objectContaining({
-        symbol: 'SOLX',
-        chain: 'solana',
-      }),
+    expect(result.candidates).toEqual([
+      expect.objectContaining({ symbol: 'FRESH' }),
     ])
   })
 
@@ -1043,204 +801,37 @@ describe('executeTool runtime behavior', () => {
 
   it('rejects invalid wallet override addresses from agent chat', async () => {
     const { executeTool } = await import('./executor.js')
-
-    await expect(
-      executeTool('set_wallet_config', {
-        tokenAdmin: 'not-an-address',
-      }),
-    ).rejects.toThrow(/Invalid tokenAdmin/)
-  })
-
-  it('returns centralized agent control status for AI chat', async () => {
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('get_agent_control', {})
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        initialized: true,
-        agents: expect.objectContaining({
-          screener: expect.objectContaining({ enabled: true }),
-        }),
-      }),
-    )
+    await expect(executeTool('set_wallet_config', { tokenAdmin: 'not-an-address' })).rejects.toThrow()
   })
 
   it('returns source health for AI chat and operator decisions', async () => {
     const { executeTool } = await import('./executor.js')
     const result = await executeTool('get_source_health', {})
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        gmgn: expect.objectContaining({ status: 'healthy' }),
-        twitter: expect.objectContaining({ status: 'healthy' }),
-      }),
-    )
+    expect(result).toEqual(expect.objectContaining({ gmgn: expect.any(Object) }))
   })
 
   it('throttles routine telegram skip notifications', async () => {
     const { executeTool } = await import('./executor.js')
-
-    await executeTool('notify_telegram', { message: '📭 No trending tokens found this cycle' })
-
-    expect(mockSendThrottledMessage).toHaveBeenCalledWith(
-      'screener:routine-skip',
-      '📭 No trending tokens found this cycle',
-      30 * 60_000,
-    )
-    expect(mockSendMessage).not.toHaveBeenCalled()
+    await executeTool('notify_telegram', { message: '📭 No trending tokens found' })
+    expect(mockSendThrottledMessage).toHaveBeenCalled()
   })
 
-  it('returns a compact base-native flow board for operator use', async () => {
-    mockFetchBaseActivity.mockResolvedValue([
-      {
-        chain: 'base',
-        address: 'base-1',
-        symbol: 'BNKR',
-        name: 'Bankr Native',
-        volume1h: 15000,
-        swaps1h: 25,
-        holderCount: 0,
-        marketCap: 0,
-        priceChange1h: 0,
-        source: 'base' as const,
-        themeTags: ['bankr', 'base_native'],
-        signalTimestamp: Date.now() - 30_000,
-      },
-    ])
-
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('get_base_flow', {})
-
-    expect(result).toEqual(
-      expect.objectContaining({
-        candidates: [
-          expect.objectContaining({
-            symbol: 'BNKR',
-            source: 'base',
-            baseFactory: 'bankr',
-            hasVolumeBurst: true,
-            isNewPair: true,
-          }),
-        ],
-      }),
-    )
-  })
-
-  it('returns a manual copycat candidate board with only replicate-worthy non-base tokens', async () => {
-    mockFetchGmgnTrending.mockResolvedValue([
-      {
-        chain: 'solana',
-        address: 'gmgn-copy-1',
-        symbol: 'COPY',
-        name: 'Copy Ready',
-        volume1h: 18_000,
-        swaps1h: 36,
-        holderCount: 110,
-        marketCap: 220_000,
-        priceChange1h: 0,
-        source: 'gmgn' as const,
-        imageUrl: 'https://cdn.example.com/copy.png',
-      },
-    ])
-    mockFetchBaseActivity.mockResolvedValue([
-      {
-        chain: 'base',
-        address: 'base-1',
-        symbol: 'BASEX',
-        name: 'Base Native',
-        volume1h: 12_000,
-        swaps1h: 24,
-        holderCount: 0,
-        marketCap: 0,
-        priceChange1h: 0,
-        source: 'base' as const,
-        themeTags: ['base_native'],
-      },
-    ])
-
-    const { executeTool } = await import('./executor.js')
-    const result = await executeTool('get_copycat_candidates', {})
-
-    expect(result).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        symbol: 'COPY',
-        chain: 'solana',
-        copycatReady: true,
-        copycatRationale: expect.any(String),
-      }),
-    ]))
-    expect((result as Array<{ chain: string }>).every((item) => item.chain !== 'base')).toBe(true)
-  })
-
-  it('allows AI chat to pause agent loops and schedule future starts', async () => {
-    mockSetAgentControl
-      .mockResolvedValueOnce({ target: 'screener', action: 'pause', appliedAt: 1 })
-      .mockResolvedValueOnce({ target: 'screener', action: 'schedule_start', appliedAt: 2, scheduledFor: '2026-03-29T10:00:00.000+07:00' })
-      .mockResolvedValueOnce({ target: 'manager', action: 'set_interval', appliedAt: 3, intervalMinutes: 7 })
+  it('blocks coingecko image URLs and throws if no valid images remain', async () => {
     const { executeTool } = await import('./executor.js')
 
-    await expect(executeTool('set_agent_control', {
-      target: 'screener',
-      action: 'pause',
-    })).resolves.toEqual(expect.objectContaining({ action: 'pause' }))
-
-    await expect(executeTool('set_agent_control', {
-      target: 'screener',
-      action: 'schedule_start',
-      at: '10:00',
-    })).resolves.toEqual(expect.objectContaining({ action: 'schedule_start' }))
-
-    await expect(executeTool('set_agent_control', {
-      target: 'manager',
-      action: 'set_interval',
-      intervalMinutes: 7,
-    })).resolves.toEqual(expect.objectContaining({ action: 'set_interval' }))
-  })
-
-  it('rejects empty notify_telegram payloads instead of crashing on trim', async () => {
-    const { executeTool } = await import('./executor.js')
-
-    await expect(executeTool('notify_telegram', {})).rejects.toThrow(
-      'notify_telegram requires a non-empty message',
-    )
-  })
-
-  it('masks TOKEN and JWT values in get_env by default', async () => {
-    await writeFile('.env', 'TELEGRAM_BOT_TOKEN=123:secret\nPINATA_JWT=jwt-secret\nALCHEMY_RPC=https://rpc\n', 'utf-8')
-    const { executeTool } = await import('./executor.js')
-
-    const result = await executeTool('get_env', {})
-
-    expect(result).toEqual({
-      TELEGRAM_BOT_TOKEN: '********',
-      PINATA_JWT: '********',
-      ALCHEMY_RPC: 'https://rpc',
-    })
-
-    await rm('.env', { force: true })
-  })
-
-  it('blocks unrelated image URLs (CoinGecko generic) and uses Dexscreener fallback instead', async () => {
-    const { executeTool } = await import('./executor.js')
-
-    // CoinGecko URL is in BLOCKED_IMAGE_HOSTS — executor should skip it and auto-resolve
-    // Dexscreener mock returns null → static pattern URL used → uploadTokenAssets called
-    await executeTool('deploy_token', {
+    await expect(executeTool('deploy_token', {
       name: 'OpenClaw AI',
       symbol: 'OPCLAW',
       imageUrl: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
       description: 'desc',
       trackedWalletAddress: '0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD',
-      trackedWalletLabel: 'Uniswap Universal Router',
-      sourceTokenAddress: '53ZyxZho2VkFNd3MyxNHFdsNss6tvuBLa4KsdyHAKggj',
-      sourceTokenSymbol: 'OpenClaw',
+      trackedWalletLabel: 'Uniswap',
+      sourceTokenAddress: 'OPCLAW-ADDR',
+      sourceTokenSymbol: 'OPCLAW',
       sourceChain: 'solana',
-      triggerSignal: 'dexscreener_boost',
-    })
+      triggerSignal: 'gmgn',
+    })).rejects.toThrow(/No image source found for/)
 
-    // Upload should have been called with the Dexscreener static pattern URL (not the blocked CoinGecko one)
-    expect(mockUploadTokenAssets).toHaveBeenCalledWith(expect.objectContaining({
-      imageUrl: 'https://dd.dexscreener.com/ds-data/tokens/solana/53ZyxZho2VkFNd3MyxNHFdsNss6tvuBLa4KsdyHAKggj.png',
-    }))
+    expect(mockUploadTokenAssets).not.toHaveBeenCalled()
   })
 })

@@ -64,16 +64,27 @@ export async function patchTelegrafRuntime(): Promise<void> {
     return
   }
 
+  let telegrafVersion = 'unknown'
+  try {
+    const pkg = require('telegraf/package.json') as { version?: string }
+    telegrafVersion = pkg.version ?? 'unknown'
+  } catch {
+    /* ignore */
+  }
+
   try {
     const telegrafRoot = dirname(dirname(require.resolve('telegraf')))
     const clientModulePath = join(telegrafRoot, 'lib/core/network/client.js')
     const clientModule = require(clientModulePath) as { default?: ApiClientCtor }
     const ApiClient = clientModule.default as ApiClientCtor | undefined
     if (ApiClient && wrapTelegrafApiClient(ApiClient)) {
-      log.debug('Applied Telegraf runtime patch')
+      log.debug({ telegrafVersion }, 'Applied Telegraf runtime patch')
     }
     telegrafPatched = true
-  } catch (error) {
-    log.warn({ err: normalizeTelegramRuntimeError(error) }, 'Failed to patch Telegraf runtime')
+  } catch (err) {
+    log.warn(
+      { err: normalizeTelegramRuntimeError(err), telegrafVersion },
+      'Telegraf internal patch failed — Telegraf may have updated its API client path. Bot will still work but error normalization is disabled.',
+    )
   }
 }

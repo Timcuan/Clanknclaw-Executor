@@ -33,7 +33,7 @@ async function loadAlertHistory(): Promise<void> {
       lastAlertKeys.set(k, Number(v))
     }
     log.info({ count: lastAlertKeys.size }, 'Loaded alert history')
-  } catch (err) {
+  } catch {
     log.info('No alert history found, starting fresh')
     lastAlertKeys = new Map()
   }
@@ -67,12 +67,9 @@ async function shouldNotify(key: string): Promise<boolean> {
 
 async function buildMessage(event: SourceHealthChangeEvent): Promise<string|null> {
   const { source, previous, current } = event
-  const normalizedError = (current.lastError ?? '').toLowerCase()
 
   // Silence known noisy/trash sources during intermittent outages
   if (source === 'gmgn' && current.status === 'cooldown') return null
-  if (source === 'twitter' && normalizedError === 'missing api key') return null
-  if (source === 'geckoterminal' && normalizedError.includes('http error')) return null
 
   if (current.status === previous.status && current.lastError === previous.lastError) {
     return null

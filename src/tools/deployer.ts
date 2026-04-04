@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { getCanonicalOurWallet, getPublicClient, getWalletClient } from '../wallet.js'
 import { getConfig } from '../config.js'
 import { createLogger } from '../logger.js'
+import { pinataCache } from './pinata-cache.js'
 
 const log = createLogger('deployer')
 
@@ -26,6 +27,8 @@ interface TokenAssets {
 interface UploadResult {
   imageUri: string
   metadataUri: string
+  imageCid: string
+  metadataCid: string
 }
 
 const PinataResponseSchema = z.object({
@@ -85,6 +88,20 @@ async function pinataUploadJson(data: Record<string, unknown>): Promise<string> 
   throw new Error('unreachable')
 }
 
+export async function unpinFromPinata(cid: string): Promise<void> {
+  const jwt = process.env['PINATA_JWT']
+  if (!jwt) throw new Error('PINATA_JWT not set')
+
+  const res = await fetch(`${PINATA_BASE}/unpin/${cid}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${jwt}` },
+  })
+
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Pinata unpin HTTP ${res.status}: ${await res.text()}`)
+  }
+}
+
 export async function uploadTokenAssets(assets: TokenAssets): Promise<UploadResult> {
   log.info({ symbol: assets.symbol }, 'Uploading token assets to Pinata')
 
@@ -119,7 +136,13 @@ export async function uploadTokenAssets(assets: TokenAssets): Promise<UploadResu
   log.debug({ resolvedImageUrl }, 'Image resolved')
 
   // Upload image
-  const imageHash = await pinataUploadFile(imageBuffer, `${assets.symbol.toLowerCase()}.png`)
+  let imageHash = pinataCache.get(resolvedImageUrl)
+  if (!imageHash) {
+    imageHash = await pinataUploadFile(imageBuffer, `${assets.symbol.toLowerCase()}.png`)
+    await pinataCache.set(resolvedImageUrl, imageHash)
+  } else {
+    log.info({ symbol: assets.symbol, imageHash }, 'Using cached Pinata image hash')
+  }
   const imageUri = `ipfs://${imageHash}`
 
   // Upload metadata
@@ -135,7 +158,7 @@ export async function uploadTokenAssets(assets: TokenAssets): Promise<UploadResu
   const metadataUri = `ipfs://${metaHash}`
 
   log.info({ symbol: assets.symbol, imageUri, metadataUri }, 'Pinata upload complete')
-  return { imageUri, metadataUri }
+  return { imageUri, metadataUri, imageCid: imageHash, metadataCid: metaHash }
 }
 
 // ─── Clanker Deploy Wrapper ───────────────────────────────────────────────────
@@ -181,10 +204,11 @@ interface DeployConfigInput {
   description?: string
   socialLinks?: { website?: string; twitter?: string }
   aiGeneratedContext?: { interface?: string; platform?: string; messageId?: string; id?: string }
+  snipeAmountEth?: number
 }
 
-// -120000 ≈ $1.5B mcap
-const STANDARD_TICK_UPPER = POOL_POSITIONS[PoolPositions.Standard][0]!.tickUpper
+const standardPositions = POOL_POSITIONS[PoolPositions.Standard]
+const STANDARD_TICK_UPPER = standardPositions[0]?.tickUpper ?? 0
 
 function alignTick(tick: number, spacing: number): number {
   return Math.round(tick / spacing) * spacing
@@ -195,9 +219,9 @@ function computeDefaultPool(defaultMarketCapEth: number): ClankerDeployParams['p
   const standardPositions = POOL_POSITIONS[PoolPositions.Standard]
   const fallbackPool = {
     pairedToken: 'WETH' as const,
-    tickIfToken0IsClanker: standardPositions[0]!.tickLower,
+    tickIfToken0IsClanker: standardPositions[0]?.tickLower ?? 0,
     tickSpacing: 200,
-    positions: standardPositions,
+    positions: standardPositions as { tickLower: number; tickUpper: number; positionBps: number }[],
   }
   if (!Number.isFinite(defaultMarketCapEth) || defaultMarketCapEth <= 0) return fallbackPool
   const startingMcapEth = Math.max(0.1, defaultMarketCapEth)
@@ -278,13 +302,12 @@ export async function buildDeployConfig(input: DeployConfigInput): Promise<Clank
             ...DEFAULT_DYNAMIC_FEE_TEMPLATE,
           },
 
-    // REWARD SPLIT — admin MUST be OUR_WALLET (so we can claim); recipient is configurable
     rewards: {
       recipients: buildRewardRecipients(ourWallet, feeRecipient),
     },
 
     vanity: config.deployment.vanityAddress,
-    amount: 0n,
+    amount: input.snipeAmountEth ? BigInt(Math.floor(input.snipeAmountEth * 1e18)) : 0n,
   }
 }
 

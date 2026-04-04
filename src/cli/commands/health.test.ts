@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SourceHealthSnapshot } from '../../source-health.js'
 
 const { mockConsoleLog } = vi.hoisted(() => ({
   mockConsoleLog: vi.spyOn(console, 'log').mockImplementation(() => {}),
@@ -21,12 +22,16 @@ vi.mock('../../agent-control.js', () => ({
 vi.mock('../../source-health.js', () => ({
   getSourceHealth: vi.fn(() => ({
     gmgn: { source: 'gmgn', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: '403', consecutiveFailures: 1, nextRetryAt: null },
-    dexscreener: { source: 'dexscreener', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-    geckoterminal: { source: 'geckoterminal', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-    twitter: { source: 'twitter', status: 'degraded', lastAttemptAt: null, lastSuccessAt: null, lastError: 'missing api key', consecutiveFailures: 1, nextRetryAt: null },
+    farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+    nitter: { source: 'nitter', status: 'degraded', lastAttemptAt: null, lastSuccessAt: null, lastError: 'missing proxy', consecutiveFailures: 1, nextRetryAt: null },
     base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     zora: { source: 'zora', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
   })),
+  sourceHealth: {
+    touch: vi.fn(),
+    markSuccess: vi.fn(),
+    markFailure: vi.fn(),
+  },
 }))
 
 vi.mock('../../runtime-health.js', () => ({
@@ -43,12 +48,12 @@ vi.mock('../../runtime-health.js', () => ({
       lastAttemptAt: 122,
       lastSuccessAt: 123,
       lastError: null,
+      lastLatencyMs: null,
     },
     sources: {
       gmgn: { source: 'gmgn', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: '403', consecutiveFailures: 1, nextRetryAt: null },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'missing api key', consecutiveFailures: 1, nextRetryAt: null },
+      farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+      nitter: { source: 'nitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'rate limit', consecutiveFailures: 1, nextRetryAt: null },
       base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       zora: { source: 'zora', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     },
@@ -65,7 +70,7 @@ describe('healthCli', () => {
     process.env['PINATA_JWT'] = 'pinata'
     process.env['TELEGRAM_BOT_TOKEN'] = 'test:token'
     process.env['TELEGRAM_CHAT_ID'] = '1558397457'
-    delete process.env['TWITTERAPI_IO_KEY']
+    delete process.env['NITTER_RSS_URL']
   })
 
   it('prints a healthy runtime summary in json', async () => {
@@ -77,7 +82,7 @@ describe('healthCli', () => {
     expect(payload['telegram']).toEqual(expect.objectContaining({ configured: true }))
     expect(payload['relay']).toEqual(expect.objectContaining({ enabled: true, status: 'healthy' }))
     expect(payload['runtime']).toEqual(expect.objectContaining({ screener: 'running' }))
-    expect(payload['sources']).toEqual(expect.objectContaining({ twitter: 'cooldown', gmgn: 'cooldown' }))
+    expect(payload['sources']).toEqual(expect.objectContaining({ nitter: 'cooldown', gmgn: 'cooldown' }))
   })
 
   it('prints unknown source status when runtime health snapshot has no sources yet', async () => {
@@ -95,6 +100,7 @@ describe('healthCli', () => {
         lastAttemptAt: null,
         lastSuccessAt: null,
         lastError: null,
+        lastLatencyMs: null,
       },
       sources: null,
     })
@@ -107,10 +113,13 @@ describe('healthCli', () => {
     expect(payload['sources']).toEqual({})
   })
 
-  it('fails when telegram authorization is incomplete', async () => {
+  it('reports failure when telegram authorization is incomplete', async () => {
     delete process.env['TELEGRAM_CHAT_ID']
     const { healthCli } = await import('./health.js')
+    await healthCli({ json: true })
 
-    await expect(healthCli({ json: true })).rejects.toThrow(/TELEGRAM_CHAT_ID|Telegram/)
+    const payload = JSON.parse(String(mockConsoleLog.mock.calls[0]?.[0])) as Record<string, unknown>
+    expect(payload['ok']).toBe(false)
+    expect(payload['telegram']).toEqual(expect.objectContaining({ authorized: false }))
   })
 })

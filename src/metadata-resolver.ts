@@ -1,5 +1,5 @@
 import { createLogger } from './logger.js'
-import { fetchDexscreenerTokenData, fetchGmgnTokenData } from './tools/screening.js'
+import { fetchGmgnTokenData } from './tools/screening.js'
 import { fetchBaseSource, fetchBscSource, fetchSolanaMetadata } from './contract-extractor.js'
 import { analyzeContractSource, createEmptyAnalysis } from './contract-analyzer.js'
 import type { TrendingToken } from './types.js'
@@ -19,8 +19,6 @@ export async function resolveTokenMetadata(
 
   if (chainHint) {
     log.debug({ address: cleanAddress, chainHint }, 'Resolving metadata with chain hint')
-    const dexToken = await fetchDexscreenerTokenData(chainHint, cleanAddress)
-    if (dexToken) return dexToken
     return fetchGmgnTokenData(chainHint, cleanAddress)
   }
 
@@ -28,23 +26,18 @@ export async function resolveTokenMetadata(
   log.info({ address: cleanAddress }, 'Resolving metadata across all supported chains...')
   
   try {
+    // Primary lookup via GMGN (Standardized for Lean Architecture)
     const results = await Promise.all([
-      fetchDexscreenerTokenData('solana', cleanAddress),
-      fetchDexscreenerTokenData('bsc', cleanAddress),
-      fetchDexscreenerTokenData('base', cleanAddress),
+      fetchGmgnTokenData('solana', cleanAddress),
+      fetchGmgnTokenData('bsc', cleanAddress),
+      fetchGmgnTokenData('base', cleanAddress),
     ])
 
     let found = results.find((r) => r !== null) ?? null
 
-    // Fallback 1: direct GMGN (Faster indexing for New Launches)
+    // No longer using Dexscreener fallback — GMGN is now primary.
     if (!found) {
-      log.info({ address: cleanAddress }, 'Dexscreener miss — trying GMGN fallback...')
-      const gmgnResults = await Promise.all([
-        fetchGmgnTokenData('solana', cleanAddress),
-        fetchGmgnTokenData('bsc', cleanAddress),
-        fetchGmgnTokenData('base', cleanAddress),
-      ])
-      found = gmgnResults.find((r) => r !== null) ?? null
+      log.debug({ address: cleanAddress }, 'GMGN miss — continuing to Pump.fun check')
     }
 
     // Fallback 2: Pump.fun (Solana only)

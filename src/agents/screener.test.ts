@@ -25,12 +25,16 @@ vi.mock('../discovery/base/ecosystem.js', () => ({
 vi.mock('../source-health.js', () => ({
   getSourceHealth: vi.fn(() => ({
     gmgn: { source: 'gmgn', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-    dexscreener: { source: 'dexscreener', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-    geckoterminal: { source: 'geckoterminal', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-    twitter: { source: 'twitter', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+    farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+    nitter: { source: 'nitter', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     zora: { source: 'zora', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
   })),
+  sourceHealth: {
+    touch: vi.fn(),
+    markSuccess: vi.fn(),
+    markFailure: vi.fn(),
+  },
 }))
 
 vi.mock('../telegram.js', () => ({
@@ -43,9 +47,8 @@ describe('runScreenerCycle', () => {
     const { getSourceHealth } = await import('../source-health.js')
     vi.mocked(getSourceHealth).mockReturnValue({
       gmgn: { source: 'gmgn', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+      farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+      nitter: { source: 'nitter', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       zora: { source: 'zora', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     })
@@ -67,7 +70,7 @@ describe('runScreenerCycle', () => {
     expect(screenerPrompt.indexOf('get_base_flow')).toBeLessThan(screenerPrompt.indexOf('fetch_trending_tokens'))
     expect(screenerPrompt).toContain('xSignalSource')
     expect(screenerPrompt).toContain('laneSummary')
-    expect(screenerPrompt).toContain('xTagged')
+    expect(screenerPrompt).toContain('xSignalSource')
     expect(screenerPrompt).toContain('smartWalletIn')
     expect(screenerPrompt).toContain('notify_telegram')
     expect(result).toContain('Screener cycle complete')
@@ -86,9 +89,8 @@ describe('runScreenerCycle', () => {
     })
     vi.mocked(getSourceHealth).mockReturnValueOnce({
       gmgn: { source: 'gmgn', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
-      dexscreener: { source: 'dexscreener', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
-      geckoterminal: { source: 'geckoterminal', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
-      twitter: { source: 'twitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
+      farcaster: { source: 'farcaster', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
+      nitter: { source: 'nitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
       base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       zora: { source: 'zora', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
     })
@@ -114,9 +116,8 @@ describe('runScreenerCycle', () => {
     })
     vi.mocked(getSourceHealth).mockReturnValue({
       gmgn: { source: 'gmgn', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
-      dexscreener: { source: 'dexscreener', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
-      geckoterminal: { source: 'geckoterminal', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
-      twitter: { source: 'twitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
+      farcaster: { source: 'farcaster', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
+      nitter: { source: 'nitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
       base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       zora: { source: 'zora', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'cooldown', consecutiveFailures: 1, nextRetryAt: Date.now() + 60_000 },
     })
@@ -141,9 +142,8 @@ describe('runScreenerCycle', () => {
     })
     vi.mocked(getSourceHealth).mockReturnValueOnce({
       gmgn: { source: 'gmgn', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      dexscreener: { source: 'dexscreener', status: 'idle', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'idle', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'quota', consecutiveFailures: 2, nextRetryAt: Date.now() + 60_000 },
+      farcaster: { source: 'farcaster', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'quota', consecutiveFailures: 2, nextRetryAt: Date.now() + 60_000 },
+      nitter: { source: 'nitter', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: 'quota', consecutiveFailures: 2, nextRetryAt: Date.now() + 60_000 },
       base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       zora: { source: 'zora', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     })

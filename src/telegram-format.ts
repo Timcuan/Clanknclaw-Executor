@@ -99,6 +99,43 @@ export function renderSourceHealthCard(snapshot: SourceHealthSnapshot): string {
   return renderCard('🛰 Source Health', renderSourceHealthLines(snapshot))
 }
 
+export function renderScreenerStartCard(args: { 
+  totalSources: number; 
+  healthySources: number;
+  relayStatus: string;
+}): string {
+  const healthRatio = `${args.healthySources}/${args.totalSources}`
+  return renderCard('🔍 SCREENER START', [
+    renderKeyValue('Sources', `<b>${healthRatio} healthy</b>`),
+    renderKeyValue('Relay', `<code>${args.relayStatus}</code>`),
+    '',
+    '<i>Initializing multi-chain discovery loop...</i>'
+  ])
+}
+
+export function renderScreenerCandidatesCard(candidates: Array<{
+  symbol: string;
+  chain: string;
+  score: number;
+  verdict: string;
+  reason?: string;
+}>): string {
+  if (candidates.length === 0) {
+    return renderCard('📋 SCREENER CANDIDATES', ['No candidates passed initial filters.'])
+  }
+
+  const lines = candidates.slice(0, 5).map((c, i) => {
+    const icon = chainIcon(c.chain)
+    const scoreStr = c.score.toFixed(1)
+    const verdictStr = c.verdict === 'deploy' ? '🚀' : c.verdict === 'skip' ? '⏭️' : '👀'
+    let line = `<b>${i+1}. $${c.symbol}</b> ${icon} │ score: <b>${scoreStr}</b> │ ${verdictStr}`
+    if (c.reason) line += `\n   ↳ <i>${truncateLine(sanitizeNarrative(c.reason), 80)}</i>`
+    return line
+  })
+
+  return renderCard('📋 SCREENER CANDIDATES', lines)
+}
+
 export function renderBaseFlowLines(tokens: Array<{
   symbol: string
   launchStyle?: string | undefined
@@ -317,6 +354,21 @@ export function renderClaimSummaryCard(args: {
   }
 
   return renderCard(args.claimed.length > 0 ? '✅ CLAIM SUMMARY' : '⚠️ CLAIM SUMMARY', lines)
+}
+
+export function renderManagerSummaryCard(args: {
+  totalTokens: number;
+  claimsPerformed: number;
+  totalFeesClaimedETH: number;
+  nextRunAt: number | null;
+}): string {
+  const nextRun = args.nextRunAt ? new Date(args.nextRunAt).toLocaleTimeString('en-GB') : 'n/a'
+  return renderCard('💼 MANAGER SUMMARY', [
+    renderKeyValue('Tokens Active', `<b>${args.totalTokens}</b>`),
+    renderKeyValue('Claims Done', `<b>${args.claimsPerformed}</b>`),
+    renderKeyValue('Total Fees', `<code>${args.totalFeesClaimedETH.toFixed(5)} ETH</code>`),
+    renderKeyValue('Next Cycle', `<code>${nextRun}</code>`),
+  ])
 }
 
 function formatHighlightLine(line: string): string {

@@ -60,9 +60,10 @@ program
 program
   .command("run <agent>")
   .description("Run one cycle of screener or manager without cron")
-  .action(async (agent: string) => {
+  .option("--timeout <minutes>", "Timeout in minutes (default: 5)", "5")
+  .action(async (agent: string, opts: { timeout?: string }) => {
     const { runCli } = await import("./commands/run.js");
-    await runCli(agent);
+    await runCli(agent, { timeoutMinutes: Number.parseFloat(opts.timeout ?? "5") });
   });
 
 // tokens subcommand
@@ -182,6 +183,22 @@ program
   .action(async (opts: { tail?: boolean; agent?: string; date?: string }) => {
     const { logsCli } = await import("./commands/logs.js");
     await logsCli(opts);
+  });
+
+// ipfs
+program
+  .command("ipfs <action>")
+  .description("Manage IPFS/Pinata assets (status|cleanup)")
+  .action(async (action: string) => {
+    const { ipfsStatusCli, ipfsCleanupCli } = await import("./commands/ipfs.js");
+    if (action === "status") {
+      await ipfsStatusCli();
+    } else if (action === "cleanup") {
+      await ipfsCleanupCli();
+    } else {
+      console.error(`Unknown ipfs action: ${action}. Use: status | cleanup`);
+      process.exit(2);
+    }
   });
 
 program.parse();

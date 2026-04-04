@@ -63,10 +63,15 @@ function summarizeSnapshot(snapshot: SystemSnapshot, focusKey?: FocusKey | null)
   ].join('\n')
 }
 
-export async function handleTuiChatInput(input: string, snapshot: SystemSnapshot, focusKey?: FocusKey | null): Promise<TuiChatMessage> {
-  const response = await runAgent({
+export async function handleChatCommand(
+  input: string, 
+  snapshot: SystemSnapshot, 
+  options: { focusKey?: FocusKey | null; runAgent?: typeof runAgent } = {}
+): Promise<TuiChatMessage> {
+  const agentRunner = options.runAgent || runAgent
+  const response = await agentRunner({
     role: 'GENERAL',
-    userMessage: `${input}\n\n${summarizeSnapshot(snapshot, focusKey)}`,
+    userMessage: `${input}\n\n${summarizeSnapshot(snapshot, options.focusKey)}`,
   })
 
   return {

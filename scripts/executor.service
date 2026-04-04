@@ -1,0 +1,26 @@
+[Unit]
+Description=Clank n Claw - Autonomous Base Chain Executor
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/clanknclaw-executor
+EnvironmentFile=/home/ubuntu/clanknclaw-executor/.env
+ExecStart=/usr/bin/bun run src/index.ts
+Restart=on-failure
+RestartSec=5s
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=executor
+
+# Resource Limiting
+MemoryMax=512M
+CPUQuota=20%
+TasksMax=50
+
+[Install]
+WantedBy=multi-user.target

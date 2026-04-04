@@ -35,7 +35,7 @@ describe('ToolCallTracker', () => {
 
   test('blocks when total budget exceeded', () => {
     const tracker = new ToolCallTracker()
-    for (let i = 0; i < 15; i++) tracker.record('get_token_data')
+    for (let i = 0; i < 30; i++) tracker.record('get_token_data')
     const result = tracker.check('some_tool', 'MANAGER')
     expect(result.allowed).toBe(false)
     expect(result.message).toContain('budget')

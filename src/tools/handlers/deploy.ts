@@ -3,9 +3,9 @@ import { formatEther } from 'viem'
 import { createLogger } from '../../logger.js'
 import { state } from '../../state.js'
 import { trackedWallets } from '../../tracked-wallets.js'
-import { fetchDexscreenerTokenData } from '../screening.js'
+import { fetchGmgnTokenData } from '../screening.js'
 import { buildDeployConfig, claimTokenRewards, deployToken, getTokenRewards, uploadTokenAssets } from '../deployer.js'
-import { getCanonicalOurWallet, getSignerWallet, getWalletBalanceSummary } from '../../wallet.js'
+import { getCanonicalOurWallet, getPublicClient, getSignerWallet, getWalletBalanceSummary } from '../../wallet.js'
 import { sendDeployNotification } from '../../telegram.js'
 import { assertRewardSafety, compactSocialLinks, deployTokenArgsSchema, isPlaceholderImageUrl, isRoutineSkipNotification, ROUTINE_SKIP_NOTIFICATION_COOLDOWN_MS } from '../tool-utils.js'
 import type { ToolHandler } from '../executor.js'
@@ -26,12 +26,13 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
     let resolvedDescription = deployArgs.description
     let resolvedName = deployArgs.name
     let resolvedSymbol = deployArgs.symbol
+    // Optimization: Skip redundant metadata re-fetch if both description and image are already present (high-fidelity social triggers)
     if (!resolvedImageUrl || !resolvedDescription) {
-      log.info({ address: deployArgs.sourceTokenAddress }, 'Incomplete metadata provided, re-fetching for fidelity...')
+      log.info({ address: deployArgs.sourceTokenAddress, trigger: deployArgs.triggerSignal }, 'Incomplete metadata provided, re-fetching for fidelity...')
       const dexChainMap: Record<string, string> = { solana: 'solana', bsc: 'bsc', base: 'base' }
       const dexChain = dexChainMap[deployArgs.sourceChain] ?? deployArgs.sourceChain
-      const [dexTokenData, pumpImageUrl] = await Promise.all([
-        fetchDexscreenerTokenData(dexChain, deployArgs.sourceTokenAddress).catch(() => null),
+      const [gmgnTokenData, pumpImageUrl] = await Promise.all([
+        fetchGmgnTokenData(dexChain, deployArgs.sourceTokenAddress).catch(() => null),
         deployArgs.sourceChain === 'solana'
           ? fetch(`https://frontend-api.pump.fun/coins/${deployArgs.sourceTokenAddress}`, { signal: AbortSignal.timeout(5000) })
               .then(async (response) => {
@@ -42,21 +43,21 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
               .catch(() => undefined)
           : Promise.resolve(undefined),
       ])
-      resolvedImageUrl = resolvedImageUrl || dexTokenData?.imageUrl || pumpImageUrl || ''
-      resolvedDescription = resolvedDescription || dexTokenData?.description || ''
-      resolvedName = resolvedName || dexTokenData?.name || deployArgs.name
-      resolvedSymbol = resolvedSymbol || dexTokenData?.symbol || deployArgs.symbol
+      resolvedImageUrl = resolvedImageUrl || gmgnTokenData?.imageUrl || pumpImageUrl || ''
+      resolvedDescription = resolvedDescription || gmgnTokenData?.description || ''
+      resolvedName = resolvedName || gmgnTokenData?.name || deployArgs.name
+      resolvedSymbol = resolvedSymbol || gmgnTokenData?.symbol || deployArgs.symbol
     }
     if (!resolvedImageUrl) {
       log.warn({ address: deployArgs.sourceTokenAddress }, 'No image found for token — deploying text-only fallback')
     }
     const candidateImageUrls: string[] = []
     if (resolvedImageUrl && !isPlaceholderImageUrl(resolvedImageUrl)) candidateImageUrls.push(resolvedImageUrl)
-    candidateImageUrls.push(`https://dd.dexscreener.com/ds-data/tokens/${deployArgs.sourceChain}/${deployArgs.sourceTokenAddress}.png`)
+    // Dexscreener fallback URL removed in lean migration
     if (candidateImageUrls.length === 0) {
       throw new Error(`No image source found for ${resolvedSymbol}. Skip this candidate and try the next one.`)
     }
-    const { imageUri, metadataUri } = await uploadTokenAssets({
+    const { imageUri, metadataUri, imageCid, metadataCid } = await uploadTokenAssets({
       name: resolvedName,
       symbol: resolvedSymbol,
       description: resolvedDescription,
@@ -64,6 +65,13 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
       imageUrlFallbacks: candidateImageUrls.slice(1),
       ...(socialLinks !== undefined ? { socialLinks } : {}),
     })
+
+    // Hardcoded to 0 per user requirement — we do not buy our own tokens.
+    const snipeAmountEth = 0
+    if (deployArgs.snipeAmountEth && deployArgs.snipeAmountEth > 0) {
+      log.info({ symbol: resolvedSymbol }, 'Ignoring requested snipe amount — hardcoded to 0 for safety')
+    }
+
     const deployParams = await buildDeployConfig({
       name: resolvedName,
       symbol: resolvedSymbol,
@@ -72,6 +80,7 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
       description: resolvedDescription,
       ...(socialLinks !== undefined ? { socialLinks } : {}),
       ...(deployArgs.aiContext !== undefined ? { aiGeneratedContext: deployArgs.aiContext } : {}),
+      snipeAmountEth,
     })
     assertRewardSafety(deployParams.rewards, ourWallet)
     const result = await deployToken(deployParams)
@@ -93,6 +102,10 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
       lastChecked: Date.now(),
       volume24h: 0,
       snapshotHistory: [],
+      ipfs: {
+        imageCid,
+        metadataCid,
+      },
     })
     await trackedWallets.markUsed(deployArgs.trackedWalletAddress as Address)
     void sendDeployNotification({
@@ -124,7 +137,7 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
   },
 
   async get_token_performance(args) {
-    return fetchDexscreenerTokenData('base', args['tokenAddress'] as string)
+    return fetchGmgnTokenData('base', args['tokenAddress'] as string)
   },
 
   async get_pending_rewards(args) {
@@ -183,4 +196,54 @@ export const deployToolHandlers: Record<string, ToolHandler> = {
     }
     return { success: true }
   },
+
+  async get_token_balance(args) {
+    const tokenAddress = args['tokenAddress'] as Address
+    const ourWallet = getCanonicalOurWallet()
+    const publicClient = getPublicClient()
+    const { parseAbi } = await import('viem')
+    const abi = parseAbi(['function balanceOf(address) view returns (uint256)'])
+    try {
+      const balance = await publicClient.readContract({
+        address: tokenAddress,
+        abi,
+        functionName: 'balanceOf',
+        args: [ourWallet],
+      })
+      return { tokenAddress, balanceWei: balance.toString(), balanceETH: formatEther(balance) }
+    } catch (err) {
+      log.warn({ tokenAddress, err }, 'Failed to fetch token balance')
+      return { tokenAddress, balanceWei: '0', balanceETH: '0' }
+    }
+  },
+
+  async batch_get_active_metadata() {
+    const activeTokens = await state.listTokens('active')
+    if (activeTokens.length === 0) return []
+
+    const results = await Promise.all(
+      activeTokens.map(async (token) => {
+        try {
+          const [perf, rewards] = await Promise.all([
+            fetchGmgnTokenData('base', token.address).catch(() => null),
+            getTokenRewards(token.address as Address).catch(() => 0n),
+          ])
+          return {
+            address: token.address,
+            symbol: token.symbol,
+            triggerSignal: token.triggerSignal,
+            deployedAt: token.deployedAt,
+            performance: perf,
+            pendingRewardsETH: formatEther(rewards),
+            claimable: rewards > 0n,
+          }
+        } catch (err) {
+          log.warn({ address: token.address, err }, 'Batch metadata fetch failed for token')
+          return { address: token.address, symbol: token.symbol, error: 'Metadata fetch failed' }
+        }
+      })
+    )
+    return results
+  },
+
 }

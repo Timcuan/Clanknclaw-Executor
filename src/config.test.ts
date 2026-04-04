@@ -104,9 +104,9 @@ describe("ScreeningConfigSchema defaults", () => {
 });
 
 describe("LlmConfigSchema defaults", () => {
-  it("screenerModel defaults to gemini-flash-2.0", () => {
+  it("screenerModel defaults to gemini-2.0-flash", () => {
     const c = LlmConfigSchema.parse({});
-    expect(c.screenerModel).toBe("google/gemini-flash-2.0-001");
+    expect(c.screenerModel).toBe("google/gemini-2.0-flash-001");
   });
 });
 

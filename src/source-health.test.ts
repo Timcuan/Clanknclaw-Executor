@@ -7,14 +7,14 @@ describe('sourceHealth', () => {
   })
 
   it('tracks healthy and degraded sources with retry timing', () => {
-    sourceHealth.markSuccess('dexscreener')
+    sourceHealth.markSuccess('nitter')
     sourceHealth.markFailure('gmgn', '403 forbidden', Date.now() + 60_000)
 
     const snapshot = getSourceHealth()
 
-    expect(snapshot.dexscreener).toEqual(
+    expect(snapshot.nitter).toEqual(
       expect.objectContaining({
-        source: 'dexscreener',
+        source: 'nitter',
         status: 'healthy',
         consecutiveFailures: 0,
       }),

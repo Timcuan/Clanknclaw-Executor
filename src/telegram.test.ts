@@ -119,9 +119,8 @@ describe('Telegram', () => {
     const { renderSourceHealthCard } = await import('./telegram-format.js')
     const text = renderSourceHealthCard({
       gmgn: { source: 'gmgn', status: 'cooldown', lastError: '403 forbidden', consecutiveFailures: 2, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'degraded', lastError: 'missing api key', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
+      nitter: { source: 'nitter', status: 'degraded', lastError: 'missing api key', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
+      farcaster: { source: 'farcaster', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
       base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
       zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
     })
@@ -129,7 +128,7 @@ describe('Telegram', () => {
     expect(text).toContain('SOURCE HEALTH')
     expect(text).toContain('GMGN')
     expect(text).toContain('cooldown')
-    expect(text).toContain('DEXSCREENER')
+    expect(text).toContain('NITTER')
   })
 
   it('renders base flow cards consistently', async () => {

@@ -33,6 +33,7 @@ export const deployTokenArgsSchema = z.object({
     twitter: z.url().optional(),
   }).optional(),
   aiContext: z.record(z.string(), z.string()).optional(),
+  snipeAmountEth: z.number().min(0).optional(),
 })
 
 export function compactSocialLinks(

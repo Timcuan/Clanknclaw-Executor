@@ -7,31 +7,37 @@ import { getSourceHealth } from '../../source-health.js'
 import { resolveTokenMetadata } from '../../metadata-resolver.js'
 import { fetchRelayShortlist, isRelayEnabled } from '../../relay-client.js'
 import { persistRuntimeHealthSnapshot } from '../../runtime-health.js'
-import { searchTweets } from '../twitter.js'
+import { searchNitter } from '../nitter.js'
 import { buildBaseFlowPayload, buildCandidateBoard, buildCopycatBoard, getCandidateKey } from '../candidate-board.js'
+import { fetchGmgnTokenData, fetchTokensBySymbol } from '../screening.js'
 import { MAX_BASE_SHORTLIST_RESULTS, MAX_TRENDING_RESULTS, MAX_TWEETS_RETURNED, getStringArg, getStringArrayArg } from '../tool-utils.js'
-import type { Address } from 'viem'
 import type { ToolHandler } from '../executor.js'
 import type { TrendingToken } from '../../types.js'
 import type { RelayFetchResult } from '../../relay-client.js'
 
 function buildRelayHealthPatch(result: RelayFetchResult, attemptedAt: number) {
   const enabled = isRelayEnabled()
+  const base = {
+    enabled,
+    lastAttemptAt: attemptedAt,
+    lastLatencyMs: result.latencyMs ?? null,
+  }
+
   if (!enabled) {
     return {
-      enabled: false,
+      ...base,
       status: 'disabled' as const,
       lastAttemptAt: null,
       lastSuccessAt: null,
+      lastLatencyMs: null,
       lastError: null,
     }
   }
 
   if (result.status === 'success') {
     return {
-      enabled: true,
+      ...base,
       status: 'healthy' as const,
-      lastAttemptAt: attemptedAt,
       lastSuccessAt: attemptedAt,
       lastError: null,
     }
@@ -39,28 +45,16 @@ function buildRelayHealthPatch(result: RelayFetchResult, attemptedAt: number) {
 
   if (result.status === 'stale') {
     return {
-      enabled: true,
+      ...base,
       status: 'stale' as const,
-      lastAttemptAt: attemptedAt,
       lastSuccessAt: null,
       lastError: result.error,
     }
   }
 
-  if (result.status === 'disabled') {
-    return {
-      enabled: false,
-      status: 'disabled' as const,
-      lastAttemptAt: null,
-      lastSuccessAt: null,
-      lastError: null,
-    }
-  }
-
   return {
-    enabled: true,
+    ...base,
     status: 'failed' as const,
-    lastAttemptAt: attemptedAt,
     lastSuccessAt: null,
     lastError: result.error,
   }
@@ -76,7 +70,7 @@ function toRelayTrendingToken(candidate: {
   holderCount: number
   marketCap: number
   priceChange1h: number
-  source: 'dexscreener' | 'geckoterminal' | 'twitter' | 'base' | 'gmgn' | 'pumpfun'
+  source: string
   originEvidence?: string[] | undefined
   signalTimestamp?: number | undefined
   imageUrl?: string | undefined
@@ -97,7 +91,7 @@ function toRelayTrendingToken(candidate: {
     holderCount: candidate.holderCount,
     marketCap: candidate.marketCap,
     priceChange1h: candidate.priceChange1h,
-    source: candidate.source,
+    source: (['gmgn', 'pumpfun', 'twitter', 'base'].includes(candidate.source) ? candidate.source : 'gmgn') as TrendingToken['source'],
   }
   if (candidate.originEvidence !== undefined) token.originEvidence = candidate.originEvidence
   if (candidate.signalTimestamp !== undefined) token.signalTimestamp = candidate.signalTimestamp
@@ -117,11 +111,18 @@ export const intelToolHandlers: Record<string, ToolHandler> = {
     })
     const relayCandidates =
       relayResult.status === 'success' && relayResult.payload !== null
-        ? relayResult.payload.candidates.map(toRelayTrendingToken)
+        ? [...relayResult.payload.candidates, ...(relayResult.payload.socialSignals || [])].map(toRelayTrendingToken)
         : undefined
+    
+    // If relay was "soft-stale", we still use candidates but warn the agent
+    const relayWarning = relayResult.isSoftStale 
+      ? "Note: Cross-chain candidates are 'soft-stale' (60s grace period active). Smart money signals may be slightly delayed." 
+      : undefined
+
     const allCandidates = await buildCandidateBoard(chains, {
       ...(relayCandidates !== undefined ? { crossChainCandidates: relayCandidates } : {}),
     })
+
     const baseShortlist = allCandidates
       .filter((token) => token.chain === 'base' && token.isExplicitDeploySignal === true)
       .slice(0, Math.min(2, MAX_BASE_SHORTLIST_RESULTS))
@@ -137,9 +138,31 @@ export const intelToolHandlers: Record<string, ToolHandler> = {
       const crossChain = candidatePooled.filter((token) => token.chain !== 'base')
       pooledToShow = (crossChain.length > 0 ? crossChain : candidatePooled).slice(0, 4)
     }
-    const freshShortlist = [...alwaysInclude, ...pooledToShow]
-    await candidateMemory.markCandidatesPresented(pooledToShow.map(getCandidateKey))
-    return freshShortlist
+    const freshShortlist = [...alwaysInclude, ...pooledToShow].map((token) => {
+      // Prioritize GMGN/Dex detailed data for Golden Metadata
+      const metadata = token.goldenMetadata || {
+        name: token.name,
+        symbol: token.symbol,
+        description: token.description || `Deployment of ${token.symbol} on Base.`,
+        imageUrl: token.imageUrl || '',
+      }
+      return {
+        ...token,
+        goldenMetadata: metadata,
+        deployable: token.deployable ?? true,
+      }
+    })
+
+    // Auto-mark presented tokens so they are suppressed next time
+    const keysToMark = freshShortlist.map(getCandidateKey)
+    if (keysToMark.length > 0) {
+      await candidateMemory.markCandidatesPresented(keysToMark)
+    }
+
+    return {
+      candidates: freshShortlist,
+      relayWarning,
+    }
   },
 
   async get_copycat_candidates(args) {
@@ -147,56 +170,37 @@ export const intelToolHandlers: Record<string, ToolHandler> = {
     return buildCopycatBoard(chains)
   },
 
-  async get_token_data(args) {
+  async get_base_flow() {
+    return buildBaseFlowPayload()
+  },
+
+  async search_nitter(args) {
+    const query = getStringArg(args, 'query')
+    if (!query) throw new Error('Query is required')
+    return searchNitter(query)
+  },
+
+  async search_tokens_by_symbol(args) {
+    const symbol = getStringArg(args, 'symbol')
     const chain = getStringArg(args, 'chain')
-    const address = getStringArg(args, 'address') ?? ''
-    return resolveTokenMetadata(address, chain)
-  },
-
-  async search_twitter(args) {
-    return searchTweets(getStringArg(args, 'query') ?? '', MAX_TWEETS_RETURNED)
-  },
-
-  async check_deploy_history(args) {
-    const deployed = await state.listTokens()
-    const sourceSymbol = getStringArg(args, 'sourceSymbol') ?? ''
-    const sourceChain = getStringArg(args, 'sourceChain') ?? ''
-    const matching = deployed.filter(
-      (token) => token.sourceTokenSymbol.toUpperCase() === sourceSymbol.toUpperCase() && token.sourceChain === sourceChain,
-    )
-    return Promise.all(
-      matching.map(async (token) => ({
-        address: token.address,
-        symbol: token.symbol,
-        status: token.status,
-        sourceChain: token.sourceChain,
-        sourceTokenSymbol: token.sourceTokenSymbol,
-        deployedAt: token.deployedAt,
-        lastChecked: token.lastChecked,
-        totalFeesClaimedETH: token.totalFeesClaimedETH,
-        volume24h: token.volume24h,
-        snapshotCount: (await tokenMemory.getHistory(token.address)).length,
-      })),
-    )
-  },
-
-  async select_tracked_wallet(args) {
-    const tags = args['preferredTags'] as string[] | undefined
-    return trackedWallets.selectWallet({
-      ...(tags !== undefined ? { preferredTags: tags } : {}),
-      excludeRecentHours: 48,
-    })
+    if (!symbol) throw new Error('Symbol is required')
+    return fetchTokensBySymbol(symbol, chain)
   },
 
   async get_source_health() {
     return getSourceHealth()
   },
 
-  async get_base_flow() {
-    return buildBaseFlowPayload()
-  },
-
-  async get_market_intelligence() {
-    return buildMarketIntelligence()
+  async get_pending_rewards(args) {
+    const tokenAddress = getStringArg(args, 'tokenAddress')
+    if (!tokenAddress) throw new Error('tokenAddress is required')
+    const { getTokenRewards } = await import('../deployer.js')
+    const rewards = await getTokenRewards(tokenAddress as `0x${string}`)
+    return {
+      tokenAddress,
+      pendingRewardsWei: rewards.toString(),
+      pendingRewardsETH: (Number(rewards) / 1e18).toString(),
+      claimable: rewards > 0n,
+    }
   },
 }

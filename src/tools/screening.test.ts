@@ -261,165 +261,56 @@ describe('fetchGmgnTokenData', () => {
   })
 })
 
-describe('fetchGeckoTerminalTrending', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
+describe('fetchGmgnNewPairs', () => {
+  beforeEach(() => vi.resetModules())
+  afterEach(() => vi.unstubAllGlobals())
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it('returns mapped trending tokens from GeckoTerminal new pools', async () => {
+  it('returns parsed new tokens with isNewLaunch: true', async () => {
+    const mockNewPairRes = {
+      code: 0,
+      data: [{
+        chain: 'sol',
+        address: 'NewToken123',
+        symbol: 'NEW',
+        name: 'New Token',
+        open_timestamp: 1712217600,
+        buy_volume_1h: 5000,
+        sell_volume_1h: 2000,
+        buy_count_1h: 60,
+        sell_count_1h: 30,
+        market_cap: 100000,
+        holder_count: 50,
+        smart_money_count: 5
+      }]
+    }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        data: [
-          {
-            attributes: {
-              address: 'pool-1',
-              name: 'Bird Token / WSOL',
-              market_cap_usd: '125000',
-              fdv_usd: '125000',
-              volume_usd: { h1: '10000' },
-              transactions: { h1: { buys: 12, sells: 8 } },
-            },
-            relationships: {
-              base_token: {
-                data: {
-                  id: 'token-1',
-                },
-              },
-            },
-          },
-        ],
-        included: [
-          {
-            id: 'token-1',
-            type: 'token',
-            attributes: {
-              address: 'bird-1',
-              name: 'Bird Token',
-              symbol: 'BIRD',
-            },
-          },
-        ],
-      }),
+      json: async () => mockNewPairRes
     }))
-    const { fetchGeckoTerminalTrending } = await import('./screening.js')
-    const tokens = await fetchGeckoTerminalTrending('solana')
-    expect(tokens).toEqual([
-      expect.objectContaining({
-        symbol: 'BIRD',
-        volume1h: 10000,
-        swaps1h: 20,
-        marketCap: 125000,
-        source: 'geckoterminal',
-        chain: 'solana',
-      }),
-    ])
-  })
-
-  it('uses a short cache TTL to avoid repeated upstream calls in the same cycle window', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: [
-          {
-            attributes: {
-              address: 'pool-1',
-              name: 'Bird Token / WSOL',
-              market_cap_usd: '125000',
-              fdv_usd: '125000',
-              volume_usd: { h1: '10000' },
-              transactions: { h1: { buys: 12, sells: 8 } },
-            },
-            relationships: {
-              base_token: {
-                data: {
-                  id: 'token-1',
-                },
-              },
-            },
-          },
-        ],
-        included: [
-          {
-            id: 'token-1',
-            type: 'token',
-            attributes: {
-              address: 'bird-1',
-              name: 'Bird Token',
-              symbol: 'BIRD',
-            },
-          },
-        ],
-      }),
-    })
-    vi.stubGlobal('fetch', fetchSpy)
-    const { fetchGeckoTerminalTrending } = await import('./screening.js')
-    await fetchGeckoTerminalTrending('solana')
-    await fetchGeckoTerminalTrending('solana')
-    // First call fetches both new_pools + trending_pools in parallel (2 requests),
-    // second call is served from cache — total 2 fetch calls
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    const { fetchGmgnNewPairs } = await import('./screening.js')
+    const tokens = await fetchGmgnNewPairs('sol')
+    expect(tokens[0]).toEqual(expect.objectContaining({
+      symbol: 'NEW',
+      isNewLaunch: true,
+      smartWalletCount: 5,
+      volume1h: 7000,
+      swaps1h: 90
+    }))
   })
 })
 
-describe('fetchZoraBaseActivity', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    delete process.env['ZORA_API_KEY']
-  })
-
-  it('maps Zora explore results into Base-native trending tokens', async () => {
-    process.env['ZORA_API_KEY'] = 'zora-test'
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          exploreList: {
-            edges: [
-              {
-                node: {
-                  name: 'Zora New',
-                  description: 'Creator coin on Base',
-                  address: '0xzora1',
-                  symbol: 'ZNEW',
-                  totalVolume: '100000',
-                  volume24h: '24000',
-                  marketCap: '250000',
-                  createdAt: new Date().toISOString(),
-                  chainId: 8453,
-                  coinType: 'CREATOR',
-                },
-              },
-            ],
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          exploreList: {
-            edges: [],
-          },
-        }),
-      }))
-    const { fetchZoraBaseActivity } = await import('./screening.js')
-    const tokens = await fetchZoraBaseActivity()
-    expect(tokens).toEqual([
-      expect.objectContaining({
-        symbol: 'ZNEW',
-        chain: 'base',
-        source: 'base',
-        themeTags: expect.arrayContaining(['zora', 'base_native']),
-        signalTimestamp: expect.any(Number),
-      }),
-    ])
+describe('fetchGmgnPumpFun', () => {
+  it('fetches Solana pump.fun trending', async () => {
+    const mockPumpRes = {
+      code: 0,
+      data: { rank: [{ chain: 'sol', address: 'PumpToken', symbol: 'PUMP', swaps: 100, volume: 5000, market_cap: 200000 }] }
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => mockPumpRes
+    }))
+    const { fetchGmgnPumpFun } = await import('./screening.js')
+    const tokens = await fetchGmgnPumpFun()
+    expect(tokens[0]?.symbol).toBe('PUMP')
   })
 })

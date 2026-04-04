@@ -6,7 +6,7 @@ const {
   mockRenderControlPlaneScreen,
   mockExecuteOperatorCommand,
   mockCreateTerminalCommandReader,
-  mockHandleTuiChatInput,
+  mockHandleChatCommand,
   mockInferChatOperatorCommand,
 } = vi.hoisted(() => ({
   mockConsoleLog: vi.spyOn(console, 'log').mockImplementation(() => {}),
@@ -68,7 +68,7 @@ const {
   mockRenderControlPlaneScreen: vi.fn(() => 'CONTROL PLANE'),
   mockExecuteOperatorCommand: vi.fn().mockResolvedValue({ ok: true, summary: 'pause screener' }),
   mockCreateTerminalCommandReader: vi.fn(),
-  mockHandleTuiChatInput: vi.fn().mockResolvedValue({ role: 'assistant', content: 'Relay healthy.' }),
+  mockHandleChatCommand: vi.fn().mockResolvedValue({ role: 'assistant', content: 'Relay healthy.' }),
   mockInferChatOperatorCommand: vi.fn().mockReturnValue(null),
 }))
 
@@ -91,7 +91,7 @@ vi.mock('../../tui/input.js', () => ({
 }))
 
 vi.mock('../../tui/chat.js', () => ({
-  handleTuiChatInput: mockHandleTuiChatInput,
+  handleChatCommand: mockHandleChatCommand,
   inferChatOperatorCommand: mockInferChatOperatorCommand,
 }))
 
@@ -102,7 +102,7 @@ describe('tuiCli', () => {
     mockRenderControlPlaneScreen.mockClear()
     mockExecuteOperatorCommand.mockClear()
     mockCreateTerminalCommandReader.mockClear()
-    mockHandleTuiChatInput.mockClear()
+    mockHandleChatCommand.mockClear()
     mockInferChatOperatorCommand.mockClear()
     mockInferChatOperatorCommand.mockReturnValue(null)
   })
@@ -196,10 +196,10 @@ describe('tuiCli', () => {
       { write, sleep, readCommand, maxIterations: 5 },
     )
 
-    expect(mockHandleTuiChatInput).toHaveBeenCalledWith(
+    expect(mockHandleChatCommand).toHaveBeenCalledWith(
       'what is the relay status?',
       expect.any(Object),
-      null,
+      { focusKey: null },
     )
     expect(mockRenderControlPlaneScreen).toHaveBeenLastCalledWith(
       expect.any(Object),
@@ -238,7 +238,7 @@ describe('tuiCli', () => {
       'deploy focus',
       expect.objectContaining({ snapshot: expect.any(Object), focusKey: null }),
     )
-    expect(mockHandleTuiChatInput).not.toHaveBeenCalled()
+    expect(mockHandleChatCommand).not.toHaveBeenCalled()
     expect(mockRenderControlPlaneScreen).toHaveBeenLastCalledWith(
       expect.any(Object),
       expect.objectContaining({

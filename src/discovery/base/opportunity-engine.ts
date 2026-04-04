@@ -30,7 +30,7 @@ function getPairAgeMinutes(token: TrendingToken): number | null {
   return Math.max(0, Math.floor((Date.now() - token.signalTimestamp) / 60_000))
 }
 
-function inferSmartWalletMatches(token: TrendingToken, wallets: TrackedWallet[]): string[] {
+function inferSmartWalletMatches(token: TrendingToken, wallets: TrackedWallet[]): Array<{ label: string, category: string }> {
   const tags = new Set((token.themeTags ?? []).map((tag) => tag.toLowerCase()))
   const evidence = new Set((token.originEvidence ?? []).map((item) => item.toLowerCase()))
 
@@ -44,7 +44,7 @@ function inferSmartWalletMatches(token: TrendingToken, wallets: TrackedWallet[])
         evidence.has(address)
       )
     })
-    .map((wallet) => wallet.label)
+    .map((wallet) => ({ label: wallet.label, category: wallet.category }))
 }
 
 function computeSignalTier(laneCount: number, hasVolumeBurst: boolean, smartWalletIn: boolean): 'high' | 'medium' | 'low' {
@@ -72,13 +72,16 @@ function computeSignalScore(
   smartWalletIn: boolean,
   xSignalSource: TrendingToken['xSignalSource'],
   pairAgeMinutes: number | null,
+  smartWalletCount: number = 0,
+  narrativeScore: number = 0
 ): number {
   let score = 0
   if (isNewPair) score += 35
   if (hasVolumeBurst) score += 35
-  if (smartWalletIn) score += 35
+  if (smartWalletIn) score += 35 + (smartWalletCount > 1 ? 30 : 0) // Doubled cluster bonus
   if (xSignalSource === 'bankr' || xSignalSource === 'clanker') score += 40
   if (pairAgeMinutes !== null) score += Math.max(0, 20 - Math.min(pairAgeMinutes, 20))
+  score += narrativeScore
   return score
 }
 
@@ -99,6 +102,8 @@ export async function buildBaseOpportunityBoardFromSignals(
       const hasVolumeBurst = token.volume1h >= BURST_MIN_VOLUME_1H && token.swaps1h >= BURST_MIN_SWAPS_1H
       const smartWalletMatches = inferSmartWalletMatches(token, trackedWallets)
       const smartWalletIn = smartWalletMatches.length > 0
+      const whaleCount = smartWalletMatches.filter(m => m.category === 'base_whale').length
+      
       const tags = new Set((token.themeTags ?? []).map((tag) => tag.toLowerCase()))
       const xSignalSource =
         tags.has('x_tag_bankr') || tags.has('bankrbot')
@@ -110,7 +115,13 @@ export async function buildBaseOpportunityBoardFromSignals(
       const laneCount = [isNewPair, hasVolumeBurst, smartWalletIn, xSignalSource !== undefined].filter(Boolean).length
       const signalTier = computeSignalTier(laneCount, hasVolumeBurst, smartWalletIn)
       const deployUrgency = computeDeployUrgency(signalTier, xSignalSource, hasVolumeBurst, smartWalletIn)
-      const signalScore = computeSignalScore(isNewPair, hasVolumeBurst, smartWalletIn, xSignalSource, pairAgeMinutes)
+      
+      // Narrative boost based on tags
+      let narrativeScore = 0
+      if (tags.has('ai') || tags.has('agent') || tags.has('virtual')) narrativeScore += 15
+      if (tags.has('meme') && tags.has('viral')) narrativeScore += 10
+      
+      const signalScore = computeSignalScore(isNewPair, hasVolumeBurst, smartWalletIn, xSignalSource, pairAgeMinutes, smartWalletMatches.length, narrativeScore)
 
       const candidate: TrendingToken = {
         ...token,
@@ -120,7 +131,8 @@ export async function buildBaseOpportunityBoardFromSignals(
         ...(pairAgeMinutes !== null ? { pairAgeMinutes } : {}),
         hasVolumeBurst,
         smartWalletIn,
-        ...(smartWalletMatches.length > 0 ? { smartWalletMatches } : { smartWalletMatches: [] }),
+        ...(smartWalletMatches.length > 0 ? { smartWalletMatches: smartWalletMatches.map(m => m.label) } : { smartWalletMatches: [] }),
+        ...(whaleCount > 0 ? { whaleCount } : {}),
         ...(xSignalSource !== undefined ? { xSignalSource } : {}),
         signalTier,
         deployUrgency,
@@ -131,9 +143,10 @@ export async function buildBaseOpportunityBoardFromSignals(
           ...(isNewPair ? ['new_pair'] : []),
           ...(hasVolumeBurst ? ['volume_burst'] : []),
           ...(smartWalletIn ? ['smart_wallet_in'] : []),
+          ...(whaleCount > 1 ? ['whale_cluster'] : whaleCount === 1 ? ['whale_in'] : []),
           ...(xSignalSource !== undefined ? [`x_tag_${xSignalSource}`] : []),
         ],
-        confidenceSummary: `Base ${baseFactory} candidate with ${laneCount} deterministic lane(s); ${deployUrgency} action.`,
+        confidenceSummary: `Base ${baseFactory} candidate with ${laneCount} deterministic lane(s); ${deployUrgency} action.${whaleCount > 1 ? ` DETECTED WHALE CLUSTER (${whaleCount}).` : ''}`,
       }
 
       const { enrichCandidateWithContractAnalysis } = await import('../shared/candidate-enrichment.js')

@@ -4,9 +4,8 @@ export const RelaySourceStatusSchema = z.enum(["idle", "healthy", "degraded", "c
 
 export const RelaySourceHealthSchema = z.object({
   gmgn: RelaySourceStatusSchema,
-  dexscreener: RelaySourceStatusSchema,
-  geckoterminal: RelaySourceStatusSchema,
-  twitter: RelaySourceStatusSchema,
+  nitter: RelaySourceStatusSchema,
+  farcaster: RelaySourceStatusSchema,
 });
 
 export const RelayCandidateSchema = z.object({
@@ -19,7 +18,7 @@ export const RelayCandidateSchema = z.object({
   holderCount: z.number(),
   marketCap: z.number(),
   priceChange1h: z.number(),
-  source: z.enum(["dexscreener", "geckoterminal", "twitter", "base", "gmgn", "pumpfun"]),
+  source: z.enum(["twitter", "base", "gmgn", "pumpfun"]),
   originEvidence: z.array(z.string()).optional(),
   signalTimestamp: z.number().optional(),
   imageUrl: z.string().optional(),
@@ -40,28 +39,37 @@ export const RelayResponseSchema = z.object({
   collector: z.string().min(1),
   sourceHealth: RelaySourceHealthSchema,
   candidates: z.array(RelayCandidateSchema),
+  socialSignals: z.array(RelayCandidateSchema).optional(),
 });
 
 export type RelaySourceStatus = z.infer<typeof RelaySourceStatusSchema>;
 export type RelaySourceHealth = z.infer<typeof RelaySourceHealthSchema>;
 export type RelayCandidate = z.infer<typeof RelayCandidateSchema>;
 export type RelayResponse = z.infer<typeof RelayResponseSchema>;
-export type RelayFreshnessState = "fresh" | "stale";
+export type RelayFreshnessState = "fresh" | "soft-stale" | "stale";
 
 export function getRelayFreshnessState(
   payload: Pick<RelayResponse, "expiresAt">,
   now = Date.now(),
+  gracePeriodMs = 60_000,
 ): RelayFreshnessState {
-  return payload.expiresAt > now ? "fresh" : "stale";
+  if (payload.expiresAt > now) return "fresh";
+  if (payload.expiresAt + gracePeriodMs > now) return "soft-stale";
+  return "stale";
 }
 
 export function parseRelayPayload(raw: unknown): RelayResponse {
   return RelayResponseSchema.parse(raw);
 }
 
-export function parseFreshRelayPayload(raw: unknown, now = Date.now()): RelayResponse {
+export function parseFreshRelayPayload(
+  raw: unknown, 
+  now = Date.now(),
+  gracePeriodMs = 60_000,
+): RelayResponse {
   const payload = parseRelayPayload(raw);
-  if (getRelayFreshnessState(payload, now) === "stale") {
+  const state = getRelayFreshnessState(payload, now, gracePeriodMs);
+  if (state === "stale") {
     throw new Error("Relay payload is stale");
   }
   return payload;

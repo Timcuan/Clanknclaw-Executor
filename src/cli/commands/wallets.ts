@@ -1,3 +1,4 @@
+import { isAddress } from 'viem'
 import Table from 'cli-table3'
 import { trackedWallets } from '../../tracked-wallets.js'
 import type { TrackedWallet } from '../../types.js'
@@ -33,9 +34,14 @@ export async function walletsAddCli(
   address: string,
   opts: { label?: string; category?: string; tags?: string },
 ): Promise<void> {
+  if (!isAddress(address)) {
+    console.error(`Invalid Ethereum address: ${address}`)
+    process.exit(1)
+  }
+
   const wallet: TrackedWallet = {
     address: address as `0x${string}`,
-    label: opts.label ?? address.slice(0, 10),
+    label: opts.label ?? `${address.slice(0, 6)}...${address.slice(-4)}`,
     category: (opts.category ?? 'base_whale') as TrackedWallet['category'],
     tags: opts.tags ? opts.tags.split(',').map((t) => t.trim()) : [],
     lastUsed: 0,

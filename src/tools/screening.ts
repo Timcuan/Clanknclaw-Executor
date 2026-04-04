@@ -6,11 +6,7 @@ import type { TrendingToken } from "../types.js";
 const log = createLogger("screening");
 const SOURCE_CACHE_TTL_MS: Record<string, number> = {
   gmgn: 30_000,
-  gecko: 30_000,
   zora: 30_000,
-  "dex-boosts": 25_000,
-  "dex-profiles": 20_000,
-  "dex-token": 20_000,
 };
 
 const sourceCache = new Map<string, { expiresAt: number; data: TrendingToken[] }>();
@@ -51,6 +47,8 @@ const GmgnRankItemSchema = z.object({
   market_cap: z.number().default(0),
   holder_count: z.number().default(0),
   price: z.number().default(0),
+  smart_money_count: z.number().optional(),
+  whale_count: z.number().optional(),
 });
 
 const GmgnResponseSchema = z.object({
@@ -59,6 +57,52 @@ const GmgnResponseSchema = z.object({
     rank: z.array(GmgnRankItemSchema).default([]),
   }),
 });
+
+const GmgnNewPairItemSchema = z.object({
+  chain: z.string(),
+  address: z.string(),
+  symbol: z.string(),
+  name: z.string().optional(),
+  open_timestamp: z.number().optional(),
+  buy_volume_1h: z.number().default(0),
+  sell_volume_1h: z.number().default(0),
+  buy_count_1h: z.number().default(0),
+  sell_count_1h: z.number().default(0),
+  market_cap: z.number().default(0),
+  holder_count: z.number().default(0),
+  smart_money_count: z.number().optional(),
+  whale_count: z.number().optional(),
+});
+
+const GmgnNewPairResponseSchema = z.object({
+  code: z.number(),
+  data: z.array(GmgnNewPairItemSchema).default([]),
+});
+
+const ZoraExploreNodeSchema = z.object({
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  address: z.string(),
+  symbol: z.string(),
+  totalVolume: z.string().optional(),
+  volume24h: z.string().optional(),
+  marketCap: z.string().optional(),
+  createdAt: z.string().optional(),
+  chainId: z.number(),
+  coinType: z.string().optional(),
+});
+
+const ZoraExploreResponseSchema = z.object({
+  exploreList: z.object({
+    edges: z.array(z.object({ node: ZoraExploreNodeSchema })),
+  }),
+});
+
+function parseNumericString(value: string | undefined): number {
+  if (value === undefined) return 0;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
 const GMGN_BACKOFF_403_MS = 1 * 60 * 60 * 1000; // 1 hour (was 6h)
 const GMGN_BACKOFF_429_MS = 30 * 60 * 1000; // 30 mins
@@ -118,9 +162,9 @@ async function tryCodeTabsProxy(
 function buildGmgnFetchOptions(options: {
   proxyUrl: string | undefined;
   fallbackLabel: string | undefined;
-  chain?: "sol" | "bsc";
-}): { proxyUrl?: string; fallbackLabel?: string; chain?: "sol" | "bsc" } {
-  const result: { proxyUrl?: string; fallbackLabel?: string; chain?: "sol" | "bsc" } = {};
+  chain?: "sol" | "bsc" | "base";
+}): { proxyUrl?: string; fallbackLabel?: string; chain?: "sol" | "bsc" | "base" } {
+  const result: { proxyUrl?: string; fallbackLabel?: string; chain?: "sol" | "bsc" | "base" } = {};
   if (options.proxyUrl !== undefined) result.proxyUrl = options.proxyUrl;
   if (options.fallbackLabel !== undefined) result.fallbackLabel = options.fallbackLabel;
   if (options.chain !== undefined) result.chain = options.chain;
@@ -147,7 +191,7 @@ async function fetchGmgnWithRetry(requestUrl: string, options: RequestInit): Pro
 async function fetchGmgnJson(
   url: string,
   headers: Record<string, string>,
-  options?: { proxyUrl?: string; fallbackLabel?: string; chain?: "sol" | "bsc" },
+  options?: { proxyUrl?: string; fallbackLabel?: string; chain?: "sol" | "bsc" | "base" },
 ): Promise<{ data: unknown | null; status?: number; error?: unknown }> {
   const proxyUrl = options?.proxyUrl;
   try {
@@ -177,7 +221,7 @@ async function fetchGmgnJson(
         if (proxied !== null) return { data: proxied };
         log.info(
           { chain: options?.chain, label: options?.fallbackLabel },
-          "GMGN free proxy returned no valid JSON; degrading to Dexscreener/Gecko fallback path",
+          "GMGN free proxy returned no valid JSON; sniper flow is in low-activity mode",
         );
       } catch (proxyErr) {
         log.info({ err: proxyErr, label: options?.fallbackLabel }, "GMGN CodeTabs fallback failed");
@@ -192,7 +236,7 @@ async function fetchGmgnJson(
         if (proxied !== null) return { data: proxied };
         log.info(
           { chain: options?.chain, label: options?.fallbackLabel },
-          "GMGN free proxy returned no valid JSON after direct request failure; degrading to source-native fallback",
+          "GMGN free proxy returned no valid JSON after direct request failure; sniper flow is in low-activity mode",
         );
       } catch (proxyErr) {
         log.info({ err: proxyErr, label: options?.fallbackLabel }, "GMGN CodeTabs fallback failed");
@@ -202,14 +246,14 @@ async function fetchGmgnJson(
   }
 }
 
-function noteGmgnCooldown(status: number, chain: "sol" | "bsc", nextRetryAt: number): void {
+function noteGmgnCooldown(status: number, chain: "sol" | "bsc" | "base", nextRetryAt: number): void {
   setGmgnCooldown(chain, nextRetryAt);
   const logUntil = gmgnCooldownLogUntilByChain.get(chain) ?? 0;
   if (nextRetryAt > logUntil) {
     gmgnCooldownLogUntilByChain.set(chain, nextRetryAt);
     log.info(
       { chain, status, nextRetryAt: new Date(nextRetryAt).toISOString() },
-      "GMGN access denied; using Dexscreener/Gecko fallbacks during cooldown.",
+      "GMGN access denied; sniper flow is in low-activity mode during cooldown.",
     );
   }
 }
@@ -227,7 +271,7 @@ function applyGmgnFilters(
 }
 
 export async function fetchGmgnTrending(
-  chain: "sol" | "bsc",
+  chain: "sol" | "bsc" | "base",
   interval: "1h" | "6h",
   opts?: { minVolume?: number; minHolderCount?: number },
 ): Promise<TrendingToken[]> {
@@ -295,28 +339,113 @@ function processGmgnData(
 ): TrendingToken[] {
   const parsed = GmgnResponseSchema.safeParse(data);
   if (!parsed.success || parsed.data.code !== 0) {
+    const reason = !parsed.success
+      ? parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")
+      : `API code=${parsed.data.code}`;
+    log.warn({ chain, reason }, "GMGN schema parse failed");
     sourceHealth.markFailure("gmgn", "schema parse failed");
     return [];
   }
 
-  const chainName: TrendingToken["chain"] = chain === "sol" ? "solana" : "bsc";
-  const tokens: TrendingToken[] = parsed.data.data.rank.map((item) => ({
-    chain: chainName,
-    address: item.address,
-    symbol: item.symbol,
-    name: item.symbol,
-    volume1h: item.volume,
-    swaps1h: item.swaps,
-    holderCount: item.holder_count,
-    marketCap: item.market_cap,
-    priceChange1h: 0,
-    source: "gmgn" as const,
-  }));
+  const chainName: TrendingToken["chain"] = chain === "sol" ? "solana" : (chain === "base" ? "base" : "bsc");
+  const tokens: TrendingToken[] = parsed.data.data.rank.map((item) => {
+    const t: TrendingToken = {
+      chain: chainName,
+      address: item.address,
+      symbol: item.symbol,
+      name: item.symbol,
+      volume1h: item.volume,
+      swaps1h: item.swaps,
+      holderCount: item.holder_count,
+      marketCap: item.market_cap,
+      priceChange1h: 0,
+      source: "gmgn" as const,
+    };
+    if (item.smart_money_count !== undefined) t.smartWalletCount = item.smart_money_count;
+    // Add whale count if available in type/item
+    return t;
+  });
 
   sourceHealth.markSuccess("gmgn");
   const ttl = getCacheTtl(tokens[0] ?? {});
   setCachedSource(cacheKey, tokens, ttl);
   return applyGmgnFilters(tokens, opts);
+}
+
+export async function fetchGmgnNewPairs(
+  chain: "sol" | "bsc" | "base",
+  opts?: { minVolume?: number; minHolderCount?: number },
+): Promise<TrendingToken[]> {
+  if (isGmgnBlocked(chain)) return [];
+  const cacheKey = `gmgn-new:${chain}`;
+  const cached = getCachedSource(cacheKey);
+  if (cached) return applyGmgnFilters(cached, opts);
+
+  sourceHealth.touch("gmgn");
+  const baseEndpoint = getGmgnBaseEndpoint();
+  const headers = { "User-Agent": getRandomUserAgent() };
+  
+  try {
+    const url = `${baseEndpoint}/defi/quotation/v1/rank/${chain}/new_pair/1h?limit=50&orderby=swaps&direction=desc`;
+    const result = await fetchGmgnJson(url, headers, { chain, fallbackLabel: "new_pair" });
+    if (result.data) {
+      const parsed = GmgnNewPairResponseSchema.safeParse(result.data);
+      if (parsed.success && parsed.data.code === 0) {
+        const tokens: TrendingToken[] = parsed.data.data.map(item => {
+          const t: TrendingToken = {
+            chain: (chain === "sol" ? "solana" : (chain === "base" ? "base" : "bsc")) as TrendingToken["chain"],
+            address: item.address,
+            symbol: item.symbol,
+            name: item.name || item.symbol,
+            volume1h: item.buy_volume_1h + item.sell_volume_1h,
+            swaps1h: item.buy_count_1h + item.sell_count_1h,
+            holderCount: item.holder_count,
+            marketCap: item.market_cap,
+            priceChange1h: 0,
+            source: "gmgn",
+            isNewLaunch: true,
+            signalTimestamp: item.open_timestamp ? item.open_timestamp * 1000 : Date.now(),
+          };
+          if (item.smart_money_count !== undefined) t.smartWalletCount = item.smart_money_count;
+          return t;
+        });
+        setCachedSource(cacheKey, tokens, 15_000); // Fresh tokens cache faster
+        return applyGmgnFilters(tokens, opts);
+      }
+    }
+    return [];
+  } catch (err) {
+    log.warn({ err, chain }, "GMGN new pairs fetch failed");
+    return [];
+  }
+}
+
+export async function fetchGmgnPumpFun(
+  opts?: { minVolume?: number; minHolderCount?: number },
+): Promise<TrendingToken[]> {
+  const chain = "sol";
+  if (isGmgnBlocked(chain)) return [];
+  const cacheKey = "gmgn-pump";
+  const cached = getCachedSource(cacheKey);
+  if (cached) return applyGmgnFilters(cached, opts);
+
+  sourceHealth.touch("gmgn");
+  const baseEndpoint = getGmgnBaseEndpoint();
+  const headers = { "User-Agent": getRandomUserAgent() };
+  
+  try {
+    // GMGN rank endpoint for pump.fun trending
+    const url = `${baseEndpoint}/defi/quotation/v1/rank/sol/pump?limit=50&orderby=swaps&direction=desc`;
+    const result = await fetchGmgnJson(url, headers, { chain, fallbackLabel: "pump" });
+    if (result.data) {
+       // Pump funnel often shares rank schema
+       return processGmgnData(result.data, "sol", cacheKey, opts);
+    }
+    return [];
+  } catch (err) {
+    log.warn({ err }, "GMGN pump.fun fetch failed");
+    return [];
+  }
 }
 
 export function mergeMultiIntervalCandidates(
@@ -342,7 +471,7 @@ export function mergeMultiIntervalCandidates(
 }
 
 export async function fetchGmgnTrendingMultiInterval(
-  chain: "sol" | "bsc",
+  chain: "sol" | "bsc" | "base",
   opts: { minVolume?: number; minHolderCount?: number } = {},
 ): Promise<TrendingToken[]> {
   const [tokens1h, tokens6h] = await Promise.all([
@@ -428,200 +557,6 @@ export async function fetchGmgnTokenData(
   }
 }
 
-const GeckoPoolSchema = z.object({
-  attributes: z.object({
-    address: z.string(),
-    name: z.string(),
-    market_cap_usd: z.string().nullable().optional(),
-    fdv_usd: z.string().nullable().optional(),
-    volume_usd: z
-      .object({
-        h1: z.string().nullable().optional(),
-        h24: z.string().nullable().optional(),
-      })
-      .optional(),
-    transactions: z
-      .object({
-        h1: z
-          .object({
-            buys: z.number().default(0),
-            sells: z.number().default(0),
-          })
-          .optional(),
-      })
-      .optional(),
-  }),
-  relationships: z
-    .object({
-      base_token: z
-        .object({
-          data: z.object({
-            id: z.string(),
-          }),
-        })
-        .optional(),
-    })
-    .optional(),
-});
-
-const GeckoIncludedSchema = z.object({
-  id: z.string(),
-  type: z.string(),
-  attributes: z.object({
-    address: z.string().optional(),
-    name: z.string().optional(),
-    symbol: z.string().optional(),
-    image_url: z.string().url().optional(),
-  }),
-});
-
-const GeckoResponseSchema = z.object({
-  data: z.array(GeckoPoolSchema),
-  included: z.array(GeckoIncludedSchema).optional(),
-});
-
-const ZoraExploreNodeSchema = z.object({
-  name: z.string(),
-  description: z.string().nullable().optional(),
-  address: z.string(),
-  symbol: z.string(),
-  totalVolume: z.string().optional(),
-  volume24h: z.string().optional(),
-  marketCap: z.string().optional(),
-  createdAt: z.string().optional(),
-  chainId: z.number(),
-  coinType: z.string().optional(),
-});
-
-const ZoraExploreResponseSchema = z.object({
-  exploreList: z.object({
-    edges: z.array(z.object({ node: ZoraExploreNodeSchema })),
-  }),
-});
-
-function parseGeckoNumber(value: string | null | undefined): number {
-  if (value === null || value === undefined) return 0;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function parseNumericString(value: string | undefined): number {
-  if (value === undefined) return 0;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function mapGeckoPools(
-  pools: z.infer<typeof GeckoPoolSchema>[],
-  included: Map<string, z.infer<typeof GeckoIncludedSchema>["attributes"]>,
-  chain: "solana" | "bsc" | "base",
-): TrendingToken[] {
-  const mappedChain: TrendingToken["chain"] = chain === "base" ? "base" : chain;
-  const mappedSource: TrendingToken["source"] = chain === "base" ? "base" : "geckoterminal";
-  return pools
-    .map((pool) => {
-      const baseTokenId = pool.relationships?.base_token?.data.id;
-      const baseToken = baseTokenId ? included.get(baseTokenId) : undefined;
-      const gBuys = pool.attributes.transactions?.h1?.buys ?? 0;
-      const gSells = pool.attributes.transactions?.h1?.sells ?? 0;
-      const gTotal = gBuys + gSells;
-      const buyRatio = gTotal > 0 ? gBuys / gTotal : undefined;
-      const h1Vol = parseGeckoNumber(pool.attributes.volume_usd?.h1);
-      const h24Vol = parseGeckoNumber(pool.attributes.volume_usd?.h24);
-      const volumeVelocity = h24Vol > 0 ? (h1Vol * 24) / h24Vol : undefined;
-      return {
-        chain: mappedChain,
-        address: baseToken?.address ?? pool.attributes.address,
-        symbol: baseToken?.symbol ?? pool.attributes.name.split("/")[0]?.trim() ?? "UNKNOWN",
-        name: baseToken?.name ?? pool.attributes.name,
-        volume1h: h1Vol,
-        swaps1h: gTotal,
-        holderCount: 0,
-        marketCap: Math.max(
-          parseGeckoNumber(pool.attributes.market_cap_usd),
-          parseGeckoNumber(pool.attributes.fdv_usd),
-        ),
-        priceChange1h: 0,
-        source: mappedSource,
-        ...(baseToken?.image_url ? { imageUrl: baseToken.image_url } : {}),
-        ...(buyRatio !== undefined ? { buyRatio } : {}),
-        ...(volumeVelocity !== undefined ? { volumeVelocity } : {}),
-      };
-    })
-    .filter((token) => token.address.length > 0);
-}
-
-export async function fetchGeckoTerminalTrending(
-  chain: "solana" | "bsc" | "base",
-): Promise<TrendingToken[]> {
-  const cacheKey = `gecko:${chain}`;
-  const cached = getCachedSource(cacheKey);
-  if (cached) return cached;
-  sourceHealth.touch("geckoterminal");
-  try {
-    // Fetch both new_pools (freshness) and trending_pools (momentum) in parallel
-    // include=base_token returns token metadata (image_url, symbol, name) in the included array
-    const [newPoolsRes, trendingPoolsRes] = await Promise.all([
-      fetch(
-        `https://api.geckoterminal.com/api/v2/networks/${chain}/new_pools?page=1&include=base_token`,
-        {
-          signal: AbortSignal.timeout(10000),
-        },
-      ),
-      fetch(
-        `https://api.geckoterminal.com/api/v2/networks/${chain}/trending_pools?page=1&include=base_token`,
-        {
-          signal: AbortSignal.timeout(10000),
-        },
-      ),
-    ]);
-
-    const parseResponse = async (res: Response) => {
-      if (!res.ok) return null;
-      const parsed = GeckoResponseSchema.safeParse(await res.json());
-      return parsed.success ? parsed.data : null;
-    };
-
-    const [newData, trendingData] = await Promise.all([
-      parseResponse(newPoolsRes),
-      parseResponse(trendingPoolsRes),
-    ]);
-
-    if (!newData && !trendingData) {
-      sourceHealth.markFailure("geckoterminal", `http error on both endpoints`);
-      return [];
-    }
-
-    const limit = chain === "base" ? 16 : 12;
-    const byAddress = new Map<string, TrendingToken>();
-
-    for (const data of [newData, trendingData]) {
-      if (!data) continue;
-      const included = new Map(
-        (data.included ?? []).map((item) => [item.id, item.attributes] as const),
-      );
-      for (const token of mapGeckoPools(data.data.slice(0, limit), included, chain)) {
-        const existing = byAddress.get(token.address);
-        // Keep the entry with higher volume1h; if tied, prefer trending (processed second)
-        if (!existing || token.volume1h >= existing.volume1h) {
-          byAddress.set(token.address, token);
-        }
-      }
-    }
-
-    const tokens = Array.from(byAddress.values());
-    sourceHealth.markSuccess("geckoterminal");
-    return setCachedSource(cacheKey, tokens);
-  } catch (err) {
-    log.warn({ err, chain }, "GeckoTerminal trending fetch failed");
-    sourceHealth.markFailure(
-      "geckoterminal",
-      err instanceof Error ? err.message : "network failure",
-    );
-    return [];
-  }
-}
-
 export async function fetchZoraBaseActivity(): Promise<TrendingToken[]> {
   const apiKey = process.env["ZORA_API_KEY"];
   if (!apiKey) {
@@ -655,6 +590,7 @@ export async function fetchZoraBaseActivity(): Promise<TrendingToken[]> {
       for (const edge of result.exploreList.edges) {
         const node = edge.node;
         if (node.chainId !== 8453) continue;
+
         const token: TrendingToken = {
           chain: "base",
           address: node.address,
@@ -664,7 +600,7 @@ export async function fetchZoraBaseActivity(): Promise<TrendingToken[]> {
             parseNumericString(node.volume24h),
             parseNumericString(node.totalVolume) / 24,
           ),
-          swaps1h: 0,
+          swaps1h: 0, 
           holderCount: 0,
           marketCap: parseNumericString(node.marketCap),
           priceChange1h: 0,
@@ -672,6 +608,7 @@ export async function fetchZoraBaseActivity(): Promise<TrendingToken[]> {
           ...(node.createdAt ? { signalTimestamp: Date.parse(node.createdAt) } : {}),
           themeTags: ["zora", "base_native", "base", "creator_coin"],
         };
+
         const current = byAddress.get(token.address);
         if (!current || token.volume1h > current.volume1h) {
           byAddress.set(token.address, token);
@@ -682,6 +619,7 @@ export async function fetchZoraBaseActivity(): Promise<TrendingToken[]> {
     const tokens = Array.from(byAddress.values())
       .sort((a, b) => b.volume1h - a.volume1h)
       .slice(0, 12);
+
     sourceHealth.markSuccess("zora");
     return setCachedSource(cacheKey, tokens);
   } catch (err) {
@@ -691,243 +629,26 @@ export async function fetchZoraBaseActivity(): Promise<TrendingToken[]> {
   }
 }
 
-// --- Dexscreener ---
-
-const DEX_BASE = "https://api.dexscreener.com";
-
-const DexBoostItemSchema = z.object({
-  chainId: z.string(),
-  tokenAddress: z.string(),
-  totalAmount: z.number(),
-});
-
-const DexPairSchema = z.object({
-  chainId: z.string(),
-  baseToken: z.object({ address: z.string(), name: z.string(), symbol: z.string() }),
-  volume: z.object({ h1: z.number().default(0), h24: z.number().default(0) }),
-  txns: z
-    .object({
-      h1: z.object({ buys: z.number().default(0), sells: z.number().default(0) }).optional(),
-    })
-    .optional(),
-  priceChange: z.object({ h1: z.number().optional() }).optional(),
-  liquidity: z.object({ usd: z.number().default(0) }).optional(),
-  fdv: z.number().default(0),
-  info: z
-    .object({
-      imageUrl: z.string().url().optional(),
-      description: z.string().optional(),
-      socials: z
-        .array(z.object({ type: z.string().optional(), url: z.string().url().optional() }))
-        .optional(),
-    })
-    .optional(),
-});
-
-function computeDexSignals(pair: z.infer<typeof DexPairSchema>): {
-  buyRatio?: number;
-  volumeVelocity?: number;
-} {
-  const buys = pair.txns?.h1?.buys ?? 0;
-  const sells = pair.txns?.h1?.sells ?? 0;
-  const total = buys + sells;
-  const buyRatio = total > 0 ? buys / total : undefined;
-  const h1 = pair.volume.h1;
-  const h24 = pair.volume.h24;
-  const volumeVelocity = h24 > 0 ? (h1 * 24) / h24 : undefined;
-  return {
-    ...(buyRatio !== undefined ? { buyRatio } : {}),
-    ...(volumeVelocity !== undefined ? { volumeVelocity } : {}),
-  };
-}
-
-// API returns array directly (no wrapper object)
-const DexTokenResponseSchema = z.array(DexPairSchema);
-
-export async function fetchDexscreenerBoosts(
-  chain: "solana" | "bsc" | "base",
-): Promise<TrendingToken[]> {
-  const cacheKey = `dex-boosts:${chain}`;
-  const cached = getCachedSource(cacheKey);
-  if (cached) return cached;
-  sourceHealth.touch("dexscreener");
-  let boosts: z.infer<typeof DexBoostItemSchema>[] = [];
+export async function fetchTokensBySymbol(symbol: string, chain?: string): Promise<TrendingToken[]> {
   try {
-    const res = await fetch(`${DEX_BASE}/token-boosts/top/v1`, {
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) {
-      sourceHealth.markFailure("dexscreener", `http ${res.status}`);
-      return [];
-    }
-    const parsed = z.array(DexBoostItemSchema).safeParse(await res.json());
-    if (!parsed.success) {
-      sourceHealth.markFailure("dexscreener", "schema parse failed");
-      return [];
-    }
-    boosts = parsed.data.filter((b) => b.chainId === chain).slice(0, chain === "base" ? 28 : 20);
+    const targetChain = (chain === 'solana' || chain === 'sol') ? 'sol' : (chain === 'bsc' ? 'bsc' : 'base');
+    
+    // Fetch top trending tokens from GMGN (1h rank) to search for ticker
+    // This removes dependency on DexScreener while covering active tokens.
+    const candidates = await fetchGmgnTrending(targetChain, '1h', { minVolume: 100 });
+    
+    const searchSymbol = symbol.toUpperCase().replace('$', '');
+    const matches = candidates.filter(c => 
+      c.symbol.toUpperCase() === searchSymbol || 
+      c.symbol.toUpperCase().includes(searchSymbol)
+    );
+
+    return matches;
   } catch (err) {
-    log.warn({ err }, "Dexscreener boosts fetch failed");
-    sourceHealth.markFailure("dexscreener", err instanceof Error ? err.message : "network failure");
+    log.error({ err, symbol }, "Failed to search tokens by symbol on GMGN");
     return [];
   }
-
-  const tokenResults = await Promise.all(
-    boosts.map(async (boost) => {
-      try {
-        const res = await fetch(`${DEX_BASE}/tokens/v1/${chain}/${boost.tokenAddress}`, {
-          signal: AbortSignal.timeout(10000),
-        });
-        if (!res.ok) return null;
-        const parsed = DexTokenResponseSchema.safeParse(await res.json());
-        if (!parsed.success || !parsed.data.length) return null;
-        const pair = parsed.data[0];
-        if (!pair) return null;
-        const signals = computeDexSignals(pair);
-        return {
-          chain,
-          address: boost.tokenAddress,
-          symbol: pair.baseToken.symbol,
-          name: pair.baseToken.name,
-          volume1h: pair.volume.h1,
-          swaps1h: (pair.txns?.h1?.buys ?? 0) + (pair.txns?.h1?.sells ?? 0),
-          holderCount: 0,
-          marketCap: pair.fdv,
-          priceChange1h: pair.priceChange?.h1 ?? 0,
-          source: "dexscreener" as const,
-          ...(pair.info?.imageUrl ? { imageUrl: pair.info.imageUrl } : {}),
-          ...signals,
-        } as TrendingToken;
-      } catch {
-        return null;
-      }
-    }),
-  );
-  const results = tokenResults.filter((t): t is TrendingToken => t !== null);
-  sourceHealth.markSuccess("dexscreener");
-  return setCachedSource(cacheKey, results);
 }
 
-const DexProfileSchema = z.object({
-  chainId: z.string(),
-  tokenAddress: z.string(),
-});
-
-export async function fetchDexscreenerLatestProfiles(
-  chain: "solana" | "bsc" | "base",
-): Promise<TrendingToken[]> {
-  const cacheKey = `dex-profiles:${chain}`;
-  const cached = getCachedSource(cacheKey);
-  if (cached) return cached;
-  sourceHealth.touch("dexscreener");
-  let profiles: z.infer<typeof DexProfileSchema>[] = [];
-  try {
-    const res = await fetch(`${DEX_BASE}/token-profiles/latest/v1`, {
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) {
-      sourceHealth.markFailure("dexscreener", `http ${res.status}`);
-      return [];
-    }
-    const parsed = z.array(DexProfileSchema).safeParse(await res.json());
-    if (!parsed.success) {
-      sourceHealth.markFailure("dexscreener", "schema parse failed");
-      return [];
-    }
-    profiles = parsed.data.filter((p) => p.chainId === chain).slice(0, chain === "base" ? 20 : 10);
-  } catch (err) {
-    log.warn({ err }, "Dexscreener profiles fetch failed");
-    sourceHealth.markFailure("dexscreener", err instanceof Error ? err.message : "network failure");
-    return [];
-  }
-
-  const results: TrendingToken[] = [];
-  for (const profile of profiles) {
-    try {
-      const res = await fetch(`${DEX_BASE}/tokens/v1/${chain}/${profile.tokenAddress}`, {
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!res.ok) continue;
-      const parsed = DexTokenResponseSchema.safeParse(await res.json());
-      if (!parsed.success || !parsed.data.length) continue;
-      const pair = parsed.data[0];
-      if (!pair) continue;
-      const swaps1h = (pair.txns?.h1?.buys ?? 0) + (pair.txns?.h1?.sells ?? 0);
-      const minVolume = chain === "base" ? 300 : 1000;
-      const minSwaps = chain === "base" ? 6 : 0;
-      if (pair.volume.h1 < minVolume && swaps1h < minSwaps) continue;
-      const signals = computeDexSignals(pair);
-      results.push({
-        chain,
-        address: profile.tokenAddress,
-        symbol: pair.baseToken.symbol,
-        name: pair.baseToken.name,
-        volume1h: pair.volume.h1,
-        swaps1h,
-        holderCount: 0,
-        marketCap: pair.fdv,
-        priceChange1h: pair.priceChange?.h1 ?? 0,
-        source: chain === "base" ? "base" : "dexscreener",
-        ...(pair.info?.imageUrl ? { imageUrl: pair.info.imageUrl } : {}),
-        ...signals,
-      });
-    } catch {}
-  }
-  sourceHealth.markSuccess("dexscreener");
-  return setCachedSource(cacheKey, results);
-}
-
-export async function fetchDexscreenerTokenData(
-  chain: string,
-  address: string,
-): Promise<TrendingToken | null> {
-  const cacheKey = `dex-token:${chain}:${address}`;
-  const cached = getCachedSource(cacheKey);
-  if (cached !== null) return cached[0] ?? null;
-  sourceHealth.touch("dexscreener");
-  try {
-    const res = await fetch(`${DEX_BASE}/tokens/v1/${chain}/${address}`, {
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) {
-      sourceHealth.markFailure("dexscreener", `http ${res.status}`);
-      return null;
-    }
-    const parsed = DexTokenResponseSchema.safeParse(await res.json());
-    if (!parsed.success || !parsed.data.length) {
-      sourceHealth.markFailure("dexscreener", "schema parse failed");
-      return null;
-    }
-    const pair = parsed.data[0];
-    if (!pair) return null;
-    const signals = computeDexSignals(pair);
-    const token: TrendingToken = {
-      chain: chain as TrendingToken["chain"],
-      address,
-      symbol: pair.baseToken.symbol,
-      name: pair.baseToken.name,
-      volume1h: pair.volume.h1,
-      swaps1h: (pair.txns?.h1?.buys ?? 0) + (pair.txns?.h1?.sells ?? 0),
-      holderCount: 0,
-      marketCap: pair.fdv,
-      priceChange1h: pair.priceChange?.h1 ?? 0,
-      source: "dexscreener",
-      ...(pair.info?.imageUrl ? { imageUrl: pair.info.imageUrl } : {}),
-      description: pair.info?.description,
-      socialLinks: pair.info?.socials
-        ? {
-            website: pair.info.socials.find((s) => s.type === "website")?.url,
-            twitter: pair.info.socials.find((s) => s.type === "twitter")?.url,
-            telegram: pair.info.socials.find((s) => s.type === "telegram")?.url,
-          }
-        : undefined,
-      ...signals,
-    };
-    sourceHealth.markSuccess("dexscreener");
-    setCachedSource(cacheKey, [token]);
-    return token;
-  } catch {
-    sourceHealth.markFailure("dexscreener", "network failure");
-    return null;
-  }
-}
+// --- Discovery Engine De-cluttering ---
+// GeckoTerminal and DexScreener have been removed from primary flow to prioritize GMGN alpha.

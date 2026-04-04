@@ -24,8 +24,6 @@ function buildReasonCodes(token: TrendingToken): string[] {
   if (token.holderCount >= 100) reasons.push('healthy_holders')
   else if (token.holderCount >= MIN_HOLDER_COUNT) reasons.push('sufficient_holders')
   if (token.source === 'gmgn') reasons.push('gmgn_ranked')
-  if (token.source === 'geckoterminal') reasons.push('gecko_ranked')
-  if (token.source === 'dexscreener') reasons.push('dex_profile')
   if (token.source === 'base') reasons.push('base_activity')
   if ((token.themeTags ?? []).includes('bankrbot')) reasons.push('bankrbot_signal')
   if ((token.themeTags ?? []).includes('bankr')) reasons.push('bankr_signal')
@@ -47,7 +45,7 @@ function buildThemeTags(token: TrendingToken): string[] {
     tags.add('base')
     tags.add('base_native')
   }
-  if (token.source !== 'twitter') tags.add('momentum')
+  tags.add('momentum')
   const text = `${token.name} ${token.symbol}`.toLowerCase()
   if (text.includes('ai')) tags.add('ai')
   if (text.includes('cat') || text.includes('dog') || text.includes('pepe') || text.includes('meme')) tags.add('meme')
@@ -76,7 +74,7 @@ function inferThesisType(token: TrendingToken): ThesisType {
   if (text.includes('ai')) return 'ai'
   if (text.includes('meme') || text.includes('pepe') || text.includes('dog') || text.includes('cat')) return 'meme'
   if (text.includes('narrative')) return 'narrative'
-  if (token.source === 'gmgn' || token.source === 'dexscreener' || token.source === 'geckoterminal') return 'meta'
+  if (token.source === 'gmgn') return 'meta'
   return 'unknown'
 }
 
@@ -108,7 +106,7 @@ function buildRiskFlags(token: TrendingToken, intelligence: MarketIntelligence):
   if (token.holderCount > 0 && token.holderCount < MIN_HOLDER_COUNT) risks.push('thin_holder_base')
   if (token.crossSourceCount === 1) risks.push('single_source_signal')
   if ((token.themeTags ?? []).some((tag) => intelligence.avoidTags.includes(tag))) risks.push('cooling_meta')
-  if (token.needsTwitterConfirmation) risks.push('needs_social_confirmation')
+  if (token.needsNitterConfirmation) risks.push('needs_social_confirmation')
   return risks.slice(0, 4)
 }
 
@@ -155,7 +153,6 @@ function getNarrativeStrength(token: TrendingToken, intelligence: MarketIntellig
 function getConfidenceDecay(token: TrendingToken): number {
   if (token.source === 'twitter') return 6
   if (token.source === 'base') return 8
-  if (token.source === 'geckoterminal') return 12
   return 16
 }
 
@@ -213,7 +210,7 @@ function getRecommendedFeeMode(token: TrendingToken): FeeMode {
 
 function buildBlockers(token: TrendingToken, intelligence: MarketIntelligence): string[] {
   const blockers: string[] = []
-  if (token.needsTwitterConfirmation) blockers.push('needs_social_confirmation')
+  if (token.needsNitterConfirmation) blockers.push('needs_social_confirmation')
   if ((token.themeTags ?? []).some((tag) => intelligence.avoidTags.includes(tag))) blockers.push('cooling_meta')
   if ((token.deployUrgency ?? 'skip') === 'skip') blockers.push('timing_not_compelling')
   return blockers
@@ -232,9 +229,7 @@ export function computeSignalScore(token: TrendingToken): number {
   switch (token.source) {
     case 'twitter': score += 240; break
     case 'gmgn': score += 70; break
-    case 'geckoterminal': score += 65; break
     case 'base': score += 60; break
-    case 'dexscreener': score += 50; break
   }
   score += Math.min(token.volume1h / 100, 160)
   score += Math.min(token.swaps1h * 4, 120)
@@ -301,10 +296,10 @@ export function computeDeployUrgency(token: TrendingToken): DeployUrgency {
   return 'skip'
 }
 
-function needsTwitterConfirmation(token: TrendingToken): boolean {
+function needsNitterConfirmation(token: TrendingToken): boolean {
   if (token.source === 'twitter' || token.source === 'base') return false
-  const twitterStatus = getSourceHealth().twitter.status
-  if (twitterStatus !== 'healthy') return false
+  const nitterStatus = getSourceHealth().nitter.status
+  if (nitterStatus !== 'healthy') return false
   return token.volume1h < 2000 && token.swaps1h < 8
 }
 
@@ -319,8 +314,8 @@ export function enrichCandidate(token: TrendingToken, intelligence: MarketIntell
     signalTier,
     deployUrgency,
     reasonCodes: buildReasonCodes(token),
-    needsTwitterConfirmation: needsTwitterConfirmation(token),
-    isExplicitDeploySignal: token.source === 'twitter',
+    needsNitterConfirmation: needsNitterConfirmation(token),
+    isExplicitDeploySignal: token.source === 'twitter' || (token.themeTags ?? []).includes('bankrbot'),
     themeTags: buildThemeTags(token),
     confidenceSummary: buildConfidenceSummary(token, signalTier, deployUrgency),
   }

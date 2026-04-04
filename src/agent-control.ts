@@ -1,7 +1,18 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { createSingleFlight } from './single-flight.js'
 import { getConfig } from './config.js'
 import { sendMorningBriefing } from './briefing.js'
+
+let agentControlWriteQueue: Promise<void> = Promise.resolve()
+
+function withAgentControlLock<T>(fn: () => Promise<T>): Promise<T> {
+  const result = agentControlWriteQueue.then(fn)
+  agentControlWriteQueue = result.then(
+    () => {},
+    () => {},
+  )
+  return result
+}
 
 export type ControlledAgent = 'screener' | 'manager'
 export type AgentControlTarget = ControlledAgent | 'all'
@@ -123,7 +134,11 @@ async function writePersistedState(): Promise<void> {
       manager: toPublicState(controllers.manager),
     },
   }
-  await writeFile(stateFile, JSON.stringify(payload, null, 2))
+  return withAgentControlLock(async () => {
+    const tmp = `${stateFile}.tmp`
+    await writeFile(tmp, JSON.stringify(payload, null, 2))
+    await rename(tmp, stateFile)
+  })
 }
 
 function parseClockTime(value: string): { hours: number; minutes: number } {

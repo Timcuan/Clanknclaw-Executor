@@ -37,3 +37,8 @@ bun run test            # tests (vitest)
 - `src/tools/deployer.ts` — deploy logic and reward config
 - `src/tools/definitions.ts` — tool schemas
 - `src/agent.ts` — ReAct loop
+
+## Lean Discovery Architecture Updates
+- **X/Twitter Removal**: The `twitter.ts` module was deleted. Social signals are now sourced via `nitter.ts` (scraping) and `farcaster.ts` (Warpcast API).
+- **Images/Metadata Backup**: DexScreener fallbacks are no longer heavily relied upon. Pinata is the primary asset upload route (ref: `pinata-cache.ts`).
+- **Control Plane**: A new `dashboard/` server + websockets and an interactive terminal GUI (`tui/`) is now available for monitoring and ops. Do not assume log files are the only operational interface.

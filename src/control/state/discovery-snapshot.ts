@@ -20,6 +20,8 @@ export interface DiscoverySnapshot {
       source: string
       verdict: string
       deployable: boolean
+      description: string | undefined
+      imageUrl: string | undefined
     }>
   }
   crosschain: {
@@ -33,6 +35,8 @@ export interface DiscoverySnapshot {
       source: string
       verdict: string
       deployable: boolean
+      description: string | undefined
+      imageUrl: string | undefined
     }>
   }
   copycat: {
@@ -46,6 +50,8 @@ export interface DiscoverySnapshot {
       source: string
       verdict: string
       deployable: boolean
+      description: string | undefined
+      imageUrl: string | undefined
     }>
   }
 }
@@ -72,6 +78,8 @@ export async function buildDiscoverySnapshot(): Promise<DiscoverySnapshot> {
         source: candidate.source,
         verdict: candidate.selectionVerdict ?? 'watch',
         deployable: candidate.deployable !== false,
+        description: candidate.description,
+        imageUrl: candidate.imageUrl,
       })),
     },
     crosschain: {
@@ -91,6 +99,8 @@ export async function buildDiscoverySnapshot(): Promise<DiscoverySnapshot> {
           source: candidate.source,
           verdict: candidate.selectionVerdict ?? 'watch',
           deployable: candidate.deployable !== false,
+          description: candidate.description,
+          imageUrl: candidate.imageUrl,
         })),
     },
     copycat: {
@@ -104,6 +114,8 @@ export async function buildDiscoverySnapshot(): Promise<DiscoverySnapshot> {
         source: candidate.source,
         verdict: candidate.selectionVerdict ?? 'watch',
         deployable: candidate.deployable !== false,
+        description: candidate.description,
+        imageUrl: candidate.imageUrl,
       })),
     },
   }

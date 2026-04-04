@@ -33,7 +33,8 @@ async function run() {
     // 3. Remote bun install and PM2 restart
     console.log(chalk.yellow('🔄 Restarting PM2 process on VPS...'))
     const sshCmd = `ssh -p ${VPS_CONFIG.port} -o StrictHostKeyChecking=no ${VPS_CONFIG.user}@${VPS_CONFIG.host} \
-      "cd ${VPS_CONFIG.dir} && ~/.bun/bin/bun install && pm2 delete ${VPS_CONFIG.pm2Name} || true && \
+      "cd ${VPS_CONFIG.dir} && ~/.bun/bin/bun install && \
+       PATH=\\$PATH:/home/${VPS_CONFIG.user}/.bun/bin pm2 restart ${VPS_CONFIG.pm2Name} --update-env || \
        PATH=\\$PATH:/home/${VPS_CONFIG.user}/.bun/bin pm2 start 'PATH=\\$PATH:/home/${VPS_CONFIG.user}/.bun/bin /home/${VPS_CONFIG.user}/.bun/bin/bun run src/index.ts' --name ${VPS_CONFIG.pm2Name}"`
     
     execSync(sshCmd, { stdio: 'inherit' })

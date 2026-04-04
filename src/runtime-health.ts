@@ -1,11 +1,23 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import type { SourceHealthSnapshot } from './source-health.js'
+
+let runtimeHealthWriteQueue: Promise<void> = Promise.resolve()
+
+function withRuntimeHealthLock<T>(fn: () => Promise<T>): Promise<T> {
+  const result = runtimeHealthWriteQueue.then(fn)
+  runtimeHealthWriteQueue = result.then(
+    () => {},
+    () => {},
+  )
+  return result
+}
 
 export interface RelayRuntimeHealth {
   enabled: boolean
   status: 'disabled' | 'healthy' | 'stale' | 'failed' | 'unknown'
   lastAttemptAt: number | null
   lastSuccessAt: number | null
+  lastLatencyMs: number | null
   lastError: string | null
 }
 
@@ -34,6 +46,7 @@ const DEFAULT_RUNTIME_HEALTH: RuntimeHealthSnapshot = {
     status: 'disabled',
     lastAttemptAt: null,
     lastSuccessAt: null,
+    lastLatencyMs: null,
     lastError: null,
   },
   sources: null,
@@ -76,19 +89,23 @@ export async function persistRuntimeHealthSnapshot(
   file = DEFAULT_RUNTIME_HEALTH_FILE,
 ): Promise<RuntimeHealthSnapshot> {
   await ensureDataDir()
-  const current = await loadRuntimeHealthSnapshot(file)
-  const next: RuntimeHealthSnapshot = {
-    updatedAt: Date.now(),
-    telegram: {
-      ...current.telegram,
-      ...(patch.telegram ?? {}),
-    },
-    relay: {
-      ...current.relay,
-      ...(patch.relay ?? {}),
-    },
-    sources: patch.sources !== undefined ? patch.sources : current.sources,
-  }
-  await writeFile(file, JSON.stringify(next, null, 2))
-  return next
+  return withRuntimeHealthLock(async () => {
+    const current = await loadRuntimeHealthSnapshot(file)
+    const next: RuntimeHealthSnapshot = {
+      updatedAt: Date.now(),
+      telegram: {
+        ...current.telegram,
+        ...(patch.telegram ?? {}),
+      },
+      relay: {
+        ...current.relay,
+        ...(patch.relay ?? {}),
+      },
+      sources: patch.sources !== undefined ? patch.sources : current.sources,
+    }
+    const tmp = `${file}.tmp`
+    await writeFile(tmp, JSON.stringify(next, null, 2))
+    await rename(tmp, file)
+    return next
+  })
 }

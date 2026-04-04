@@ -6,7 +6,7 @@ import { assertRewardSafety } from './tool-utils.js'
 
 const log = createLogger('executor')
 
-export type ToolHandler = (args: Record<string, unknown>) => Promise<unknown>
+export type ToolHandler = (args: Record<string, any>) => Promise<unknown>
 
 const TOOL_HANDLERS: Record<string, ToolHandler> = {
   ...intelToolHandlers,

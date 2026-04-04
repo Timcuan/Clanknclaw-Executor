@@ -2,7 +2,9 @@ import { buildMarketIntelligence } from '../market-intelligence.js'
 import { getConfig } from '../config.js'
 import { buildCrossChainTrendingBoard } from '../discovery/crosschain/trending.js'
 import { enrichCandidate } from '../discovery/shared/candidate-enrichment.js'
-import { fetchSocialDeploySignals } from './twitter.js'
+import { fetchGmgnNewPairs, fetchGmgnPumpFun } from './screening.js'
+import { fetchFarcasterDeploySignals } from './farcaster.js'
+import { fetchSocialDeploySignals } from './nitter.js'
 import { fetchBaseActivity, fetchBaseActivityLanes } from '../discovery/base/ecosystem.js'
 import { buildCopycatBoardFromCandidates } from '../discovery/copycat/engine.js'
 import { trackedWallets } from '../tracked-wallets.js'
@@ -20,13 +22,21 @@ export async function buildCandidateBoard(
 ): Promise<TrendingToken[]> {
   const config = await getConfig()
   const intelligence = await buildMarketIntelligence()
-  const gmgnChains = chains.filter((chain): chain is 'sol' | 'bsc' => chain === 'sol' || chain === 'bsc')
-  const crossChainCandidates = await buildCrossChainTrendingBoard(gmgnChains, {
+  const gmgnChains = chains.filter((chain): chain is 'sol' | 'solana' | 'bsc' | 'base' => 
+    chain === 'sol' || chain === 'solana' || chain === 'bsc' || chain === 'base'
+  )
+  const crossChainCandidates = await buildCrossChainTrendingBoard(gmgnChains as any, {
     ...(options?.crossChainCandidates ? { providedCandidates: options.crossChainCandidates } : {}),
     minVolume: config.screening.minVolume1h,
     minHolderCount: config.screening.minHolderCount,
   })
-  const results = await Promise.all([fetchSocialDeploySignals(), fetchBaseActivity()])
+  const results = await Promise.all([
+    fetchFarcasterDeploySignals(),
+    fetchSocialDeploySignals(),
+    fetchBaseActivity(),
+    fetchGmgnPumpFun(),
+    ...gmgnChains.map((c) => fetchGmgnNewPairs(c as any))
+  ])
   const candidates = [...crossChainCandidates, ...results.flat()]
   const ranked = new Map<string, TrendingToken>()
 
@@ -54,7 +64,7 @@ export async function buildCandidateBoard(
     )
     const merged: TrendingToken = {
       ...(existing ?? finalized),
-      ...(existing?.signalScore ?? -1 < (finalized.signalScore ?? 0) ? finalized : existing ?? finalized),
+      signalScore: Math.max(existing?.signalScore ?? 0, finalized.signalScore ?? 0),
       originEvidence: mergedEvidence,
       crossSourceCount: mergedEvidence.length,
       sourceConfidence: mergedEvidence.length >= 3 ? 'high' : mergedEvidence.length === 2 ? 'medium' : 'low',
@@ -63,13 +73,26 @@ export async function buildCandidateBoard(
   }
   return Array.from(ranked.values()).sort((left, right) => {
     const verdictWeight = (value: SelectionVerdict | undefined): number =>
-      value === 'front-run' ? 2 : value === 'watch' ? 1 : 0
+      value === 'front-run' ? 5 : value === 'watch' ? 2 : 0
     const verdictDiff = verdictWeight(right.selectionVerdict) - verdictWeight(left.selectionVerdict)
     if (verdictDiff !== 0) return verdictDiff
+
+    // NEW LAUNCH BOOST: Prioritize ultra-fresh tokens with high Smart Money presence
+    const getBaitScore = (t: TrendingToken) => {
+      let score = t.signalScore ?? 0
+      if (t.isNewLaunch) {
+        score += 30 // Base boost for fresh tokens
+        if ((t.smartWalletCount ?? 0) >= 5) score += 50 // Massive boost for Smart Money cluster
+        if ((t.swaps1h ?? 0) > 100) score += 20 // Velocity boost
+      }
+      return score
+    }
+
+    const baitDiff = getBaitScore(right) - getBaitScore(left)
+    if (baitDiff !== 0) return baitDiff
+
     const baseFitDiff = (right.baseFitScore ?? 0) - (left.baseFitScore ?? 0)
     if (baseFitDiff !== 0) return baseFitDiff
-    const freshnessDiff = (right.freshnessScore ?? 0) - (left.freshnessScore ?? 0)
-    if (freshnessDiff !== 0) return freshnessDiff
     return (right.signalScore ?? 0) - (left.signalScore ?? 0)
   })
 }

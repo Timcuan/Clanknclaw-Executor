@@ -57,9 +57,8 @@ const {
     relay: { enabled: true, status: 'healthy', lastAttemptAt: 99, lastSuccessAt: 99, lastError: null },
     sources: {
       gmgn: { source: 'gmgn', status: 'cooldown', lastAttemptAt: null, lastSuccessAt: null, lastError: '403', consecutiveFailures: 2, nextRetryAt: null },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'degraded', lastAttemptAt: null, lastSuccessAt: null, lastError: 'api down', consecutiveFailures: 1, nextRetryAt: null },
+      nitter: { source: 'nitter', status: 'degraded', lastAttemptAt: null, lastSuccessAt: null, lastError: 'api down', consecutiveFailures: 1, nextRetryAt: null },
+      farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       base: { source: 'base', status: 'healthy', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
       zora: { source: 'zora', status: 'idle', lastAttemptAt: null, lastSuccessAt: null, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     },
@@ -109,7 +108,7 @@ describe('buildEventFeed', () => {
         }),
         expect.objectContaining({
           kind: 'source',
-          title: expect.stringContaining('twitter'),
+          title: expect.stringContaining('nitter'),
         }),
         expect.objectContaining({
           kind: 'lesson',

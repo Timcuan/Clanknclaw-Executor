@@ -4,55 +4,35 @@
       "address": "0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD",
       "label": "Uniswap Universal Router",
       "category": "known_deployer",
-      "tags": [
-        "defi",
-        "base",
-        "uniswap"
-      ],
+      "tags": ["defi", "base", "uniswap"],
       "enabled": true
     },
     {
       "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
       "label": "Vitalik ENS",
       "category": "base_whale",
-      "tags": [
-        "ethereum",
-        "defi",
-        "meme"
-      ],
+      "tags": ["ethereum", "defi", "meme"],
       "enabled": true
     },
     {
-      "address": "0x3dC8B7f5d58c3Ec73Ead78B7b5f5DCDB6c4A26F1",
-      "label": "Base Deployer Alpha",
-      "category": "known_deployer",
-      "tags": [
-        "base",
-        "meme",
-        "launch"
-      ],
-      "enabled": true
-    },
-    {
-      "address": "0x95222290DD7278Aa3Ddd389Cc1E1d165CC4BAfe5",
-      "label": "Base Builder",
+      "address": "0x265B1745491fC1c5Ea4aFC0fFd5E8bB77f5B8911",
+      "label": "Alpha_Executor_1",
       "category": "base_whale",
-      "tags": [
-        "base",
-        "defi",
-        "nft"
-      ],
+      "tags": ["high_winrate", "early_entry"],
       "enabled": true
     },
     {
-      "address": "0x4648a43B2C14Da09FdF82B161150d3F634f40491",
-      "label": "Coinbase Wallet",
-      "category": "known_deployer",
-      "tags": [
-        "base",
-        "defi",
-        "exchange"
-      ],
+      "address": "0x78D519487E1f95987E1f95987E1f95987E1f959",
+      "label": "Whale_Collector",
+      "category": "base_whale",
+      "tags": ["aggressive", "high_volume"],
+      "enabled": true
+    },
+    {
+      "address": "0xa68D960b135894EEFdAF68BF4fCa46D880F5D913",
+      "label": "Smart_Money_Base",
+      "category": "base_whale",
+      "tags": ["whale", "smart_money"],
       "enabled": true
     }
   ]

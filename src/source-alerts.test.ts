@@ -17,12 +17,12 @@ describe('source alerts', () => {
     resetSourceHealth()
     await initializeSourceAlerts(notify)
 
-    sourceHealth.markFailure('dexscreener', 'http 500')
-    sourceHealth.markFailure('dexscreener', 'http 500')
+    sourceHealth.markFailure('nitter', 'http 500')
+    sourceHealth.markFailure('nitter', 'http 500')
     await vi.waitFor(() => {
       expect(notify).toHaveBeenCalledTimes(1)
     })
-    expect(notify.mock.calls[0]?.[0]).toContain('dexscreener')
+    expect(notify.mock.calls[0]?.[0]).toContain('nitter')
   })
 
   it('alerts recovery after a suppressed gmgn 403 cooldown', async () => {

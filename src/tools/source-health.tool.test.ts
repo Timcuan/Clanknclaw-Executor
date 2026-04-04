@@ -6,6 +6,11 @@ const { mockGetSourceHealth } = vi.hoisted(() => ({
 
 vi.mock('../source-health.js', () => ({
   getSourceHealth: mockGetSourceHealth,
+  sourceHealth: {
+    touch: vi.fn(),
+    markSuccess: vi.fn(),
+    markFailure: vi.fn(),
+  },
 }))
 
 describe('get_source_health tool', () => {
@@ -13,11 +18,10 @@ describe('get_source_health tool', () => {
     mockGetSourceHealth.mockReset()
     mockGetSourceHealth.mockReturnValue({
       gmgn: { source: 'gmgn', status: 'cooldown', lastError: '403', consecutiveFailures: 2, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: 2 },
-      dexscreener: { source: 'dexscreener', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
-      geckoterminal: { source: 'geckoterminal', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
-      twitter: { source: 'twitter', status: 'degraded', lastError: 'missing api key', consecutiveFailures: 1, lastAttemptAt: 1, lastSuccessAt: null, nextRetryAt: null },
-      base: { source: 'base', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
-      zora: { source: 'zora', status: 'healthy', lastError: null, consecutiveFailures: 0, lastAttemptAt: 1, lastSuccessAt: 1, nextRetryAt: null },
+      farcaster: { source: 'farcaster', status: 'healthy', lastAttemptAt: 1, lastSuccessAt: 1, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+      nitter: { source: 'nitter', status: 'degraded', lastAttemptAt: 1, lastSuccessAt: null, lastError: 'missing proxy', consecutiveFailures: 1, nextRetryAt: null },
+      base: { source: 'base', status: 'healthy', lastAttemptAt: 1, lastSuccessAt: 1, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
+      zora: { source: 'zora', status: 'healthy', lastAttemptAt: 1, lastSuccessAt: 1, lastError: null, consecutiveFailures: 0, nextRetryAt: null },
     })
   })
 
@@ -28,7 +32,7 @@ describe('get_source_health tool', () => {
     expect(result).toEqual(
       expect.objectContaining({
         gmgn: expect.objectContaining({ status: 'cooldown' }),
-        dexscreener: expect.objectContaining({ status: 'healthy' }),
+        farcaster: expect.objectContaining({ status: 'healthy' }),
       }),
     )
   })

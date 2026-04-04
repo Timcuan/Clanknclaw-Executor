@@ -1,11 +1,9 @@
 import type { TrendingToken } from '../../types.js'
 import {
-  fetchDexscreenerBoosts,
-  fetchDexscreenerLatestProfiles,
-  fetchGeckoTerminalTrending,
+  fetchGmgnTrending,
   fetchZoraBaseActivity,
 } from '../../tools/screening.js'
-import { fetchBankrBaseSignals, fetchSocialDeploySignals, peekBankrBaseSignals, peekSocialDeploySignals } from '../../tools/twitter.js'
+import { fetchBankrBaseSignals, fetchSocialDeploySignals, peekBankrBaseSignals, peekSocialDeploySignals } from '../../tools/nitter.js'
 
 export interface BaseSourceBatch {
   onchainSignals: TrendingToken[]
@@ -15,17 +13,15 @@ export interface BaseSourceBatch {
 }
 
 export async function fetchBaseSourceBatch(options?: { consumeSocialSignals?: boolean }): Promise<BaseSourceBatch> {
-  const [boosts, profiles, geckoPools, xSignals, bankrSignals, zoraSignals] = await Promise.all([
-    fetchDexscreenerBoosts('base'),
-    fetchDexscreenerLatestProfiles('base'),
-    fetchGeckoTerminalTrending('base'),
+  const [gmgnBase, xSignals, bankrSignals, zoraSignals] = await Promise.all([
+    fetchGmgnTrending('base', '1h'),
     options?.consumeSocialSignals === false ? peekSocialDeploySignals() : fetchSocialDeploySignals(),
     options?.consumeSocialSignals === false ? peekBankrBaseSignals() : fetchBankrBaseSignals(),
     fetchZoraBaseActivity(),
   ])
 
   return {
-    onchainSignals: [...geckoPools, ...boosts, ...profiles],
+    onchainSignals: gmgnBase,
     xSignals,
     bankrSignals,
     zoraSignals,

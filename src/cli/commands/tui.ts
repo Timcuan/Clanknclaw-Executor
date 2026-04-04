@@ -1,6 +1,6 @@
 import { buildSystemSnapshot } from '../../control/state/system-snapshot.js'
 import { executeOperatorCommand, type OperatorCommandResult } from '../../tui/commands.js'
-import { handleTuiChatInput, inferChatOperatorCommand, type TuiChatMessage } from '../../tui/chat.js'
+import { handleChatCommand, inferChatOperatorCommand, type TuiChatMessage } from '../../tui/chat.js'
 import { executeFocusCommand, isFocusCommandInput, type FocusKey } from '../../tui/focus.js'
 import { createTerminalCommandReader } from '../../tui/input.js'
 import { renderControlPlaneScreen } from '../../tui/render.js'
@@ -186,7 +186,7 @@ export async function tuiCli(opts: TuiCliOptions, deps: TuiCliDeps = {}): Promis
               ].slice(-8)
             } else {
               chatMessages = [...chatMessages, { role: 'user' as const, content: input.trim() }].slice(-8)
-              const reply = await handleTuiChatInput(input, currentSnapshot, focusKey)
+              const reply = await handleChatCommand(input, currentSnapshot, { focusKey })
               chatMessages = [...chatMessages, reply].slice(-8)
             }
           }

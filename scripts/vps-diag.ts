@@ -55,61 +55,29 @@ async function testGmgn() {
   }
 }
 
-async function testCrossChainFallbacks() {
-  console.log('\n--- Testing Cross-Chain Native Fallbacks ---');
-  const checks = [
-    ['Dexscreener Profiles', 'https://api.dexscreener.com/token-profiles/latest/v1'],
-    ['GeckoTerminal New Pools', 'https://api.geckoterminal.com/api/v2/networks/solana/new_pools?page=1'],
-  ] as const;
-
-  for (const [label, url] of checks) {
-    try {
-      const res = await fetch(url, {
-        headers: {
-          'Accept': 'application/json',
-          'User-Agent': getRandomUserAgent(),
-        },
-        signal: AbortSignal.timeout(10000),
-      });
-      const text = await res.text();
-      console.log(`${label} Status: ${res.status}`);
-      console.log(`${label} Sample: ${text.slice(0, 160)}`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.log(`${label} Error: ${message}`);
-    }
-  }
-}
-
-async function testTwitter() {
-  console.log('\n--- Testing Twitter ---');
-  const apiKey = process.env.TWITTERAPI_IO_KEY;
-  if (!apiKey) {
-    console.log('Twitter API Key missing');
-    return;
-  }
+async function testNitter() {
+  console.log('\n--- Testing Nitter RSS ---');
+  const nitterUrl = process.env.NITTER_URL || 'https://nitter.net';
   try {
-    const params = new URLSearchParams({ query: 'base', max_results: '1' });
-    const res = await fetch(`https://api.twitterapi.io/twitter/tweet/advanced_search?${params}`, {
-      headers: { 'X-API-Key': apiKey },
+    const res = await fetch(`${nitterUrl}/clanker/rss`, {
+      headers: { 'User-Agent': getRandomUserAgent() },
       signal: AbortSignal.timeout(10000)
     });
-    console.log(`Twitter Status: ${res.status}`);
+    console.log(`Nitter Status: ${res.status}`);
     if (res.status === 200) {
-        const data = await res.json() as any;
-        console.log(`Twitter Success: Received ${data.tweets?.length || 0} tweets`);
-    } else {
-        console.log('Twitter Response:', await res.text());
+      const text = await res.text();
+      console.log(`Nitter Success: Received RSS content (${text.length} bytes)`);
     }
   } catch (err) {
-    console.log(`Twitter Error: ${err.message}`);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.log(`Nitter Error: ${msg}`);
   }
 }
 
 async function run() {
+  console.log('--- Executor Diagnostic Tool ---');
   await testGmgn();
-  await testCrossChainFallbacks();
-  await testTwitter();
+  await testNitter();
 }
 
 run();

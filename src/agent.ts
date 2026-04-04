@@ -1,4 +1,5 @@
-import OpenAI from 'openai'
+import type OpenAI from 'openai'
+import { getLlmClient } from './llm-client.js'
 import type { AgentRole, TrendingToken } from './types.js'
 import { buildSystemPrompt } from './prompt.js'
 import { executeTool } from './tools/executor.js'
@@ -14,11 +15,11 @@ const log = createLogger('agent')
 
 // Screener only needs signal/notify tools — exclude config/balance/admin tools to prevent LLM wandering
 const SCREENER_GENERAL = GENERAL_TOOLS.filter((t) =>
-  ['notify_telegram', 'get_base_flow', 'get_source_health', 'get_market_intelligence'].includes(t.function.name),
+  ['notify_telegram', 'get_base_flow', 'get_source_health', 'get_market_intelligence', 'search_tokens_by_symbol'].includes(t.function.name),
 )
 
 const MANAGER_GENERAL = GENERAL_TOOLS.filter((t) =>
-  ['get_wallet_balance', 'notify_telegram', 'get_source_health', 'get_market_intelligence', 'get_agent_control'].includes(t.function.name),
+  ['get_wallet_balance', 'notify_telegram', 'get_source_health', 'get_market_intelligence', 'get_agent_control', 'search_tokens_by_symbol'].includes(t.function.name),
 )
 
 const ROLE_TOOLS = {
@@ -41,7 +42,7 @@ export class ToolCallTracker {
 
   private readonly totalBudgets: Record<string, number> = {
     SCREENER: 20,
-    MANAGER: 15,
+    MANAGER: 24,
     GENERAL: 25,
   }
 
@@ -65,11 +66,7 @@ export class ToolCallTracker {
 }
 
 function getClient(): OpenAI {
-  return new OpenAI({
-    baseURL: 'https://openrouter.ai/api/v1',
-    apiKey: process.env['OPENROUTER_API_KEY'] ?? '',
-    defaultHeaders: { 'HTTP-Referer': 'https://github.com/executor', 'X-Title': 'Executor' },
-  })
+  return getLlmClient()
 }
 
 function isTrendingToken(obj: unknown): obj is TrendingToken {
@@ -185,7 +182,7 @@ PLEASE PRESENT A PROPOSAL TO THE USER BASED ON THIS DATA.`,
         }
 
         // If primary model failed and we have a fallback, try it once
-        const fallbackModel = 'google/gemini-flash-2.0-001'
+        const fallbackModel = 'google/gemini-2.0-flash-001'
         if (selectedModel !== fallbackModel) {
           log.warn({ step, originalModel: selectedModel, fallbackModel }, 'Switching to fallback model')
           try {

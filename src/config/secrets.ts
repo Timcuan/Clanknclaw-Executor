@@ -5,12 +5,12 @@ const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
 const SecretsSchema = z.object({
   PRIVATE_KEY: z
     .string()
-    .min(1, "PRIVATE_KEY is required")
-    .regex(PRIVATE_KEY_RE, "private key must be 0x followed by 64 hex characters"),
-  OUR_WALLET: z.string().min(1, "OUR_WALLET is required"),
-  ALCHEMY_RPC: z.string().min(1, "ALCHEMY_RPC is required"),
-  OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required"),
-  PINATA_JWT: z.string().min(1, "PINATA_JWT is required"),
+    .regex(PRIVATE_KEY_RE, "private key must be 0x followed by 64 hex characters")
+    .optional(),
+  OUR_WALLET: z.string().optional(),
+  ALCHEMY_RPC: z.string().optional(),
+  OPENROUTER_API_KEY: z.string().optional(),
+  PINATA_JWT: z.string().optional(),
   QUICKNODE_RPC: z.string().optional(),
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
@@ -21,18 +21,18 @@ const SecretsSchema = z.object({
 });
 
 export type Secrets = {
-  privateKey: string;
-  ourWallet: string;
-  alchemyRpc: string;
-  openrouterApiKey: string;
-  pinataJwt: string;
-  quicknodeRpc?: string;
-  telegramBotToken?: string;
-  telegramChatId?: string;
-  executorRelayEnabled?: string;
-  executorRelayUrl?: string;
-  executorRelayKey?: string;
-  executorRelayTimeoutMs?: string;
+  privateKey?: string | undefined;
+  ourWallet?: string | undefined;
+  alchemyRpc?: string | undefined;
+  openrouterApiKey?: string | undefined;
+  pinataJwt?: string | undefined;
+  quicknodeRpc?: string | undefined;
+  telegramBotToken?: string | undefined;
+  telegramChatId?: string | undefined;
+  executorRelayEnabled?: string | undefined;
+  executorRelayUrl?: string | undefined;
+  executorRelayKey?: string | undefined;
+  executorRelayTimeoutMs?: string | undefined;
 };
 
 export function loadSecrets(env: Record<string, string | undefined> = process.env): Secrets {
@@ -45,6 +45,25 @@ export function loadSecrets(env: Record<string, string | undefined> = process.en
   }
 
   const parsed = result.data;
+
+  // Conditional validation: if no relay is configured, we MUST have local secrets.
+  const hasRelay = !!(parsed.EXECUTOR_RELAY_URL && parsed.EXECUTOR_RELAY_URL.length > 0);
+  
+  if (!hasRelay) {
+    const missing = [];
+    if (!parsed.PRIVATE_KEY) missing.push("PRIVATE_KEY");
+    if (!parsed.OUR_WALLET) missing.push("OUR_WALLET");
+    if (!parsed.ALCHEMY_RPC) missing.push("ALCHEMY_RPC");
+    if (!parsed.OPENROUTER_API_KEY) missing.push("OPENROUTER_API_KEY");
+    if (!parsed.PINATA_JWT) missing.push("PINATA_JWT");
+
+    if (missing.length > 0) {
+      throw new Error(
+        `Invalid secrets configuration — [No Relay] Missing required fields: ${missing.join(", ")}`,
+      );
+    }
+  }
+
   const secrets: Secrets = {
     privateKey: parsed.PRIVATE_KEY,
     ourWallet: parsed.OUR_WALLET,

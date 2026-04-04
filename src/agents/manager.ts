@@ -7,19 +7,26 @@ const log = createLogger('manager-agent')
 
 const MANAGER_PROMPT = `
 You are running a manager cycle. Your job:
+1. **Gather Intel**: Call 'batch_get_active_metadata' (status: active) to get performance and pending rewards for all tokens.
+2. **Context**: Call 'get_market_intelligence' so your decisions reflect the current meta and priority narratives.
+3. **Assess Each Deployment**:
+   a. **Revenue (Alpha Priority)**: Check 'pendingRewardsETH'.
+      - For regular tokens: Claim if > 0.001 ETH.
+      - **CRITICAL**: For 'twitter_frontrun' or 'farcaster_frontrun' tokens, claim if > 0.0005 ETH to maintain high on-chain activity and "Alpha" status.
+   b. **Fidelity Audit (Frontrun Efficiency)**: 
+      - Compare our deployment's volume against the original trigger.
+      - Check if a "Rival Bot" (e.g. Clanker official) also deployed the same ticker. If they did and are beating us, record a lesson on why (metadata gap? timing?).
+   c. **Risk Management**:
+      - Calculate ROI. If balance exists and ROI <= -stopLossPercent, sell.
+      - If ROI >= takeProfitPercent, sell.
+   d. **Pruning**:
+      - If volume24h < 100 for 2+ days, sell any remaining balance and update status to 'dead'.
+4. **Learn**: Record at most 1-2 overall lessons about meta patterns or frontrun successes.
+5. **Report**: Summarize total fees claimed, rival bot comparisons, and active vs. dead state.
 
-1. Call list_deployed_tokens (status: active) to get all active deployed tokens
-2. Call get_market_intelligence before reviewing tokens, so your lessons reflect current meta, priorityFocus, avoidTags, and emerging narratives
-3. For each active token:
-   a. Call get_token_performance to get current volume/liquidity/txns
-   b. Call get_pending_rewards — use pendingRewardsETH, and if it is > 0.001 call claim_rewards immediately
-   c. Assess performance: is this token still alive? volume trending up or down?
-   d. If volume24h < 100 for 2+ days, call update_token_status with status: dead
-   e. Record a lesson ONLY if something notable happened: token died, fees claimed, surprising volume, or a clear meta signal. Skip lesson if nothing changed.
-4. After all tokens: record at most 1 overall lesson about meta patterns (only if you observed something new and actionable)
-5. Summarize: total fees claimed, tokens still active, tokens marked dead, lessons recorded
+Revenue first: Claim rewards aggressively for frontruns to show "Skin in the Game" and attract more traders.
+Efficiency second: Use the batch tool to minimize steps.
 
-Revenue first: always check and claim rewards before doing anything else.
 `.trim()
 
 export async function runManagerCycle(): Promise<string> {

@@ -1,8 +1,5 @@
 import type { TrendingToken } from '../../types.js'
 import {
-  fetchDexscreenerBoosts,
-  fetchDexscreenerLatestProfiles,
-  fetchGeckoTerminalTrending,
   fetchGmgnTrending,
 } from '../../tools/screening.js'
 
@@ -32,35 +29,34 @@ export function shouldUseFallback(tokens: TrendingToken[]): boolean {
 }
 
 export async function buildCrossChainTrendingBoard(
-  chains: Array<'sol' | 'bsc'>,
+  chains: Array<'sol' | 'solana'| 'bsc' | 'base'>,
   options?: {
     providedCandidates?: TrendingToken[]
     minVolume?: number
     minHolderCount?: number
   },
 ): Promise<TrendingToken[]> {
-  const dexChainMap: Record<'sol' | 'bsc', 'solana' | 'bsc'> = { sol: 'solana', bsc: 'bsc' }
   let crossChainCandidates = options?.providedCandidates
 
   if (!crossChainCandidates) {
     const gmgnResults = await Promise.all(
       chains.map((chain) => {
+        const gmgnChain = chain === 'solana' ? 'sol' : (chain as any)
         const filters: { minVolume?: number; minHolderCount?: number } = {}
         if (options?.minVolume !== undefined) filters.minVolume = options.minVolume
         if (options?.minHolderCount !== undefined) filters.minHolderCount = options.minHolderCount
-        return fetchGmgnTrending(chain, '1h', filters)
+        return fetchGmgnTrending(gmgnChain, '1h', filters)
       }),
     )
     crossChainCandidates = gmgnResults.flat()
   }
 
   if (shouldUseFallback(crossChainCandidates)) {
-    const fallbackResults = await Promise.all([
-      ...chains.map((chain) => fetchDexscreenerLatestProfiles(dexChainMap[chain])),
-      ...chains.map((chain) => fetchDexscreenerBoosts(dexChainMap[chain])),
-      ...chains.map((chain) => fetchGeckoTerminalTrending(dexChainMap[chain])),
-    ]).then((result) => result.flat())
-    crossChainCandidates = [...crossChainCandidates, ...fallbackResults]
+    // We NO LONGER use GeckoTerminal/DexScreener as total fallbacks (too much noise).
+    // Instead, we just mark the source as 'weak' if GMGN is blocked.
+    if (crossChainCandidates.length === 0) {
+      console.info('GMGN alpha stream is empty/blocked. Sniper flow is in low-activity mode.')
+    }
   }
 
   const uniqueMap = new Map<string, TrendingToken>()

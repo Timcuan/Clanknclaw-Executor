@@ -48,6 +48,7 @@ export const SCREENER_TOOLS: ToolDef[] = [
       },
     },
   },
+
   {
     type: 'function',
     function: {
@@ -103,7 +104,7 @@ export const SCREENER_TOOLS: ToolDef[] = [
     function: {
       name: 'deploy_token',
       description:
-        'Deploy a new token on Base via Clanker SDK. Handles Pinata upload, reward config, and on-chain deployment. Use only for cross-chain replication from Solana or BSC. All required fields must be supplied in one complete JSON object, and imageUrl must be a real reachable asset URL, not a placeholder like example.com.',
+        'Deploy a new token on Base via Clanker SDK. Handles Pinata upload, reward config, and on-chain deployment. Use for cross-chain replication OR high-intent social frontrunning (e.g. @clanker requests). All required fields must be supplied in one complete JSON object, and imageUrl must be a real reachable asset URL, not a placeholder like example.com.',
       parameters: {
         type: 'object',
         properties: {
@@ -172,7 +173,7 @@ export const MANAGER_TOOLS: ToolDef[] = [
     function: {
       name: 'get_token_performance',
       description:
-        'Get current on-chain performance for a deployed token: volume_24h, txns, liquidity, price change from Dexscreener.',
+        'Get current on-chain performance for a deployed token: volume_24h, txns, liquidity, price change from GMGN/Base.',
       parameters: {
         type: 'object',
         properties: {
@@ -243,6 +244,18 @@ export const MANAGER_TOOLS: ToolDef[] = [
           confidence: { type: 'number', description: '0.0 to 1.0 confidence score' },
         },
         required: ['outcome', 'content', 'role', 'confidence'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'batch_get_active_metadata',
+      description: 'Fetch volume, market cap, and pending rewards for ALL active deployed tokens in a single batch call. Use this at the start of a MANAGER cycle for maximum efficiency.',
+      parameters: {
+        type: 'object',
+        properties: {},
+        required: [],
       },
     },
   },
@@ -365,7 +378,7 @@ export const GENERAL_TOOLS: ToolDef[] = [
     type: 'function',
     function: {
       name: 'get_source_health',
-      description: 'Get current health of upstream data sources such as GMGN, Dexscreener, GeckoTerminal, Twitter, and Base activity. Use this to avoid over-trusting degraded sources.',
+      description: 'Get current health of upstream data sources such as GMGN, Nitter, Farcaster, and Base activity. Use this to avoid over-trusting degraded sources.',
       parameters: { type: 'object', properties: {}, required: [] },
     },
   },
@@ -438,7 +451,7 @@ export const GENERAL_TOOLS: ToolDef[] = [
     type: 'function',
     function: {
       name: 'get_config',
-      description: 'Retrieve the effective runtime config view. Screening comes from repo-managed policy; runtime overrides include deployment, management, operations, LLM, and wallet settings.',
+      description: 'Retrieve the effective runtime config view. Screening comes from repo-managed policy; runtime overrides include deployment, management, operations, and LLM settings.',
       parameters: { type: 'object', properties: {}, required: [] },
     },
   },
@@ -455,6 +468,21 @@ export const GENERAL_TOOLS: ToolDef[] = [
           llm: { type: 'object', description: 'Update model choices (screenerModel, analysisModel) and temperature.' },
         },
         required: [],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'search_tokens_by_symbol',
+      description: 'Search for existing tokens across Base, Solana, and BSC by ticker/symbol. Returns a list of matching tokens with addresses and basic metrics. Use this to check if a requested social-trigger token already exists or if a rival version is more successful.',
+      parameters: {
+        type: 'object',
+        properties: {
+          symbol: { type: 'string', description: 'Ticker to search for, e.g. "FAST"' },
+          chain: { type: 'string', description: 'Chain: base, solana, or bsc. Default: base' },
+        },
+        required: ['symbol'],
       },
     },
   },

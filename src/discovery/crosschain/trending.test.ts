@@ -1,33 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
-  mockFetchDexBoosts,
-  mockFetchDexLatestProfiles,
-  mockFetchGeckoTrending,
   mockFetchGmgnTrending,
 } = vi.hoisted(() => ({
-  mockFetchDexBoosts: vi.fn().mockResolvedValue([]),
-  mockFetchDexLatestProfiles: vi.fn().mockResolvedValue([]),
-  mockFetchGeckoTrending: vi.fn().mockResolvedValue([]),
   mockFetchGmgnTrending: vi.fn().mockResolvedValue([]),
 }))
 
 vi.mock('../../tools/screening.js', () => ({
   fetchGmgnTrending: mockFetchGmgnTrending,
-  fetchDexscreenerBoosts: mockFetchDexBoosts,
-  fetchDexscreenerLatestProfiles: mockFetchDexLatestProfiles,
-  fetchGeckoTerminalTrending: mockFetchGeckoTrending,
 }))
 
 describe('buildCrossChainTrendingBoard', () => {
   beforeEach(() => {
-    mockFetchDexBoosts.mockReset()
-    mockFetchDexLatestProfiles.mockReset()
-    mockFetchGeckoTrending.mockReset()
     mockFetchGmgnTrending.mockReset()
-    mockFetchDexBoosts.mockResolvedValue([])
-    mockFetchDexLatestProfiles.mockResolvedValue([])
-    mockFetchGeckoTrending.mockResolvedValue([])
     mockFetchGmgnTrending.mockResolvedValue([])
   })
 
@@ -70,42 +55,6 @@ describe('buildCrossChainTrendingBoard', () => {
     expect(result.map((token) => token.symbol)).toEqual(['HIGH', 'LOW'])
   })
 
-  it('falls back to Dexscreener and Gecko when GMGN returns only weak results', async () => {
-    mockFetchGmgnTrending.mockResolvedValue([
-      {
-        chain: 'solana',
-        address: 'sol-weak',
-        symbol: 'WEAK',
-        name: 'Weak',
-        volume1h: 500,
-        swaps1h: 2,
-        holderCount: 12,
-        marketCap: 30000,
-        priceChange1h: 0,
-        source: 'gmgn',
-      },
-    ])
-    mockFetchDexLatestProfiles.mockResolvedValue([
-      {
-        chain: 'solana',
-        address: 'sol-fallback',
-        symbol: 'FALL',
-        name: 'Fallback',
-        volume1h: 9000,
-        swaps1h: 16,
-        holderCount: 40,
-        marketCap: 110000,
-        priceChange1h: 0,
-        source: 'dexscreener',
-      },
-    ])
-
-    const { buildCrossChainTrendingBoard } = await import('./trending.js')
-    const result = await buildCrossChainTrendingBoard(['sol'], { minVolume: 0, minHolderCount: 0 })
-
-    expect(mockFetchDexLatestProfiles).toHaveBeenCalledWith('solana')
-    expect(result.map((token) => token.symbol)).toContain('FALL')
-  })
 })
 
 describe('shouldUseFallback', () => {

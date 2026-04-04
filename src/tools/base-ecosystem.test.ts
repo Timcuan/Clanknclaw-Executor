@@ -8,7 +8,7 @@ const {
   mockPeekBaseSocialSignals,
   mockFetchBankrBaseSignals,
   mockPeekBankrBaseSignals,
-  mockFetchGeckoTerminalTrending,
+  mockFetchGmgnTrending,
   mockFetchZoraBaseActivity,
 } = vi.hoisted(() => ({
   mockTrackedWalletListAll: vi.fn().mockResolvedValue([
@@ -113,10 +113,10 @@ const {
       themeTags: ['bankr', 'bankrbot', 'base_native'],
     },
   ]),
-  mockFetchGeckoTerminalTrending: vi.fn().mockResolvedValue([
+  mockFetchGmgnTrending: vi.fn().mockResolvedValue([
     {
       chain: 'base',
-      address: 'gecko-1',
+      address: 'gmgn-1',
       symbol: 'BURST',
       name: 'Burst Pool',
       volume1h: 9200,
@@ -124,13 +124,13 @@ const {
       holderCount: 0,
       marketCap: 75000,
       priceChange1h: 0,
-      source: 'base',
+      source: 'gmgn',
       themeTags: ['base_native'],
       signalTimestamp: Date.now() - 15_000,
     },
     {
       chain: 'base',
-      address: 'gecko-2',
+      address: 'gmgn-2',
       symbol: 'SMART',
       name: 'Smart Wallet In',
       volume1h: 4800,
@@ -138,13 +138,13 @@ const {
       holderCount: 0,
       marketCap: 66000,
       priceChange1h: 0,
-      source: 'base',
+      source: 'gmgn',
       themeTags: ['virtual', 'base_native', 'wallet:0xaaa0000000000000000000000000000000000001'],
       signalTimestamp: Date.now() - 30_000,
     },
     {
       chain: 'base',
-      address: 'gecko-3',
+      address: 'gmgn-3',
       symbol: 'FAKEW',
       name: 'Unknown Wallet Ping',
       volume1h: 5100,
@@ -152,7 +152,7 @@ const {
       holderCount: 0,
       marketCap: 54000,
       priceChange1h: 0,
-      source: 'base',
+      source: 'gmgn',
       themeTags: ['virtual', 'base_native', 'wallet:0xdead000000000000000000000000000000000000'],
       signalTimestamp: Date.now() - 45_000,
     },
@@ -175,7 +175,7 @@ const {
   ]),
 }))
 
-vi.mock('./twitter.js', () => ({
+vi.mock('./nitter.js', () => ({
   fetchSocialDeploySignals: mockFetchSocialDeploySignals,
   peekSocialDeploySignals: mockPeekSocialDeploySignals,
   fetchBankrBaseSignals: mockFetchBankrBaseSignals,
@@ -194,10 +194,18 @@ vi.mock('./screening.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./screening.js')>()
   return {
     ...actual,
-    fetchGeckoTerminalTrending: mockFetchGeckoTerminalTrending,
+    fetchGmgnTrending: mockFetchGmgnTrending,
     fetchZoraBaseActivity: mockFetchZoraBaseActivity,
   }
 })
+
+vi.mock('../source-health.js', () => ({
+  sourceHealth: {
+    touch: vi.fn(),
+    markSuccess: vi.fn(),
+    markFailure: vi.fn(),
+  },
+}))
 
 describe('fetchBaseActivity', () => {
   beforeEach(() => {
@@ -208,7 +216,7 @@ describe('fetchBaseActivity', () => {
     mockPeekBaseSocialSignals.mockClear()
     mockFetchBankrBaseSignals.mockClear()
     mockPeekBankrBaseSignals.mockClear()
-    mockFetchGeckoTerminalTrending.mockClear()
+    mockFetchGmgnTrending.mockClear()
     mockFetchZoraBaseActivity.mockClear()
     vi.stubGlobal(
       'fetch',
@@ -256,15 +264,15 @@ describe('fetchBaseActivity', () => {
   })
 
   it('can preview base activity without consuming social signals', async () => {
-    const twitter = await import('./twitter.js')
+    const nitter = await import('./nitter.js')
     const { fetchBaseActivity } = await import('../discovery/base/ecosystem.js')
     await fetchBaseActivity({ consumeSocialSignals: false })
-    expect(twitter.fetchSocialDeploySignals).not.toHaveBeenCalled()
-    expect(twitter.peekSocialDeploySignals).toHaveBeenCalled()
-    expect(twitter.fetchBankrBaseSignals).not.toHaveBeenCalled()
-    expect(twitter.fetchBaseSocialSignals).not.toHaveBeenCalled()
-    expect(twitter.peekBankrBaseSignals).toHaveBeenCalled()
-    expect(twitter.peekBaseSocialSignals).not.toHaveBeenCalled()
+    expect(nitter.fetchSocialDeploySignals).not.toHaveBeenCalled()
+    expect(nitter.peekSocialDeploySignals).toHaveBeenCalled()
+    expect(nitter.fetchBankrBaseSignals).not.toHaveBeenCalled()
+    expect(nitter.fetchBaseSocialSignals).not.toHaveBeenCalled()
+    expect(nitter.peekBankrBaseSignals).toHaveBeenCalled()
+    expect(nitter.peekBaseSocialSignals).not.toHaveBeenCalled()
   })
 
   it('builds lane-aware base activity payloads', async () => {

@@ -67,7 +67,7 @@ describe('copycat engine', () => {
         holderCount: 50,
         marketCap: 100000,
         priceChange1h: 0,
-        source: 'dexscreener',
+        source: 'gmgn',
         signalTier: 'medium',
         selectionVerdict: 'watch',
       },

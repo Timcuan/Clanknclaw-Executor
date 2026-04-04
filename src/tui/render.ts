@@ -139,8 +139,14 @@ export function renderControlPlaneScreen(snapshot: SystemSnapshot, uiState: TuiR
         `  urgency           ${focusCandidate.urgency}`,
         `  context           ${focusCandidate.context}`,
         `  last decision     ${focusDecision ? `${focusDecision.decision} @ ${formatTimestamp(focusDecision.createdAt)}` : 'none'}`,
-        ...((focusCandidate.rationale)
-          ? [`  rationale        ${focusCandidate.rationale}`]
+        ...(focusCandidate.description
+          ? [`  description       ${focusCandidate.description}`]
+          : []),
+        ...(focusCandidate.imageUrl
+          ? [`  image_url         ${focusCandidate.imageUrl}`]
+          : []),
+        ...(focusCandidate.rationale
+          ? [`  rationale         ${focusCandidate.rationale}`]
           : []),
       ]
 

@@ -15,7 +15,9 @@ export interface FocusCandidate {
   score: number
   urgency: string
   context: string
-  rationale?: string
+  rationale: string | undefined
+  description: string | undefined
+  imageUrl: string | undefined
 }
 
 export interface FocusCommandResult {
@@ -48,6 +50,9 @@ export function buildFocusCandidates(snapshot: SystemSnapshot): FocusCandidate[]
       score: candidate.score,
       urgency: candidate.urgency,
       context: candidate.context,
+      description: candidate.description,
+      imageUrl: candidate.imageUrl,
+      rationale: undefined,
     })),
     ...snapshot.discovery.crosschain.topCandidates.map((candidate, index) => ({
       key: `crosschain:${index}` as const,
@@ -61,6 +66,9 @@ export function buildFocusCandidates(snapshot: SystemSnapshot): FocusCandidate[]
       score: candidate.score,
       urgency: candidate.urgency,
       context: candidate.chain,
+      description: candidate.description,
+      imageUrl: candidate.imageUrl,
+      rationale: undefined,
     })),
     ...snapshot.discovery.copycat.topCandidates.map((candidate, index) => ({
       key: `copycat:${index}` as const,
@@ -75,6 +83,8 @@ export function buildFocusCandidates(snapshot: SystemSnapshot): FocusCandidate[]
       urgency: 'review',
       context: candidate.chain,
       rationale: candidate.rationale,
+      description: candidate.description,
+      imageUrl: candidate.imageUrl,
     })),
   ]
 }
@@ -104,7 +114,8 @@ export function executeFocusCommand(input: string, snapshot: SystemSnapshot, cur
     const nextIndex = mode === 'next'
       ? (currentIndex + 1) % all.length
       : (currentIndex - 1 + all.length) % all.length
-    const next = all[nextIndex]!
+    const next = all[nextIndex]
+    if (!next) return { ok: false, summary: 'failed to resolve next candidate', focusKey: currentFocusKey ?? null }
     return { ok: true, summary: `focus ${next.lane} #${next.key.split(':')[1] ? Number(next.key.split(':')[1]) + 1 : 1}`, focusKey: next.key }
   }
 
@@ -117,6 +128,7 @@ export function executeFocusCommand(input: string, snapshot: SystemSnapshot, cur
   if (laneIndex === null || laneIndex >= laneCandidates.length) {
     return { ok: false, summary: `focus ${mode} requires a valid index`, focusKey: currentFocusKey ?? null }
   }
-  const next = laneCandidates[laneIndex]!
+  const next = laneCandidates[laneIndex]
+  if (!next) return { ok: false, summary: `focus ${mode} #${laneIndex + 1} failed`, focusKey: currentFocusKey ?? null }
   return { ok: true, summary: `focus ${mode} #${laneIndex + 1}`, focusKey: next.key }
 }

@@ -12,6 +12,7 @@ export type SelectionVerdict = "front-run" | "watch" | "skip";
 export type LaunchStyle = "cto" | "fair_launch" | "stealth_launch" | "utility" | "copycat" | "meme" | "unknown";
 export type BaseFactory = "bankr" | "clanker" | "zora" | "doppler" | "virtual";
 
+
 export type ToolResult<T> = { success: true; data: T } | { success: false; error: string };
 
 export interface ContractAnalysis {
@@ -35,7 +36,7 @@ export interface TrendingToken {
   holderCount: number;
   marketCap: number;
   priceChange1h: number;
-  source: "dexscreener" | "geckoterminal" | "twitter" | "base" | "gmgn" | "pumpfun";
+  source: "twitter" | "base" | "gmgn" | "pumpfun";
   buyRatio?: number;       // h1 buys/(buys+sells) — buy pressure proxy
   volumeVelocity?: number; // (h1*24)/h24 — volume acceleration signal
   signalScore?: number;
@@ -55,8 +56,18 @@ export interface TrendingToken {
   ctoLikelihood?: number;
   narrativeStrength?: number;
   baseFitScore?: number;
-  needsTwitterConfirmation?: boolean;
+  needsNitterConfirmation?: boolean;
   isExplicitDeploySignal?: boolean;
+  signalTimestamp?: number;
+  smartWalletCount?: number;
+  isNewLaunch?: boolean;
+  swapVelocity1m?: number;
+  goldenMetadata?: {
+    name: string;
+    symbol: string;
+    description: string;
+    imageUrl: string;
+  };
   themeTags?: string[];
   confidenceSummary?: string;
   recommendedWalletTags?: string[];
@@ -66,7 +77,6 @@ export interface TrendingToken {
   originEvidence?: string[];
   crossSourceCount?: number;
   sourceConfidence?: SignalTier;
-  signalTimestamp?: number;
   freshnessScore?: number;
   baseFactory?: BaseFactory;
   isNewPair?: boolean;
@@ -121,6 +131,15 @@ export interface DeployedToken {
   lastChecked: number;
   volume24h: number;
   snapshotHistory: TokenSnapshot[];
+  ipfs?: {
+    imageCid: string;
+    metadataCid: string;
+    unpinnedAt?: string;
+  };
+  clankerLink?: string;
+  entryPriceEth?: string;
+  roiPercent?: number;
+  pnlEth?: number;
 }
 
 export interface TrackedWallet {

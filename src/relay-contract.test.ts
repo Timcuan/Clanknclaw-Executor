@@ -11,9 +11,8 @@ describe("relay contract", () => {
       collector: "cloudflare-relay",
       sourceHealth: {
         gmgn: "degraded",
-        dexscreener: "healthy",
-        geckoterminal: "healthy",
-        twitter: "idle",
+        nitter: "healthy",
+        farcaster: "idle",
       },
       candidates: [
         {
@@ -26,8 +25,8 @@ describe("relay contract", () => {
           holderCount: 120,
           marketCap: 180_000,
           priceChange1h: 0,
-          source: "geckoterminal",
-          originEvidence: ["gmgn", "geckoterminal"],
+          source: "gmgn",
+          originEvidence: ["gmgn", "base"],
           signalTimestamp: 1_711_785_600_000,
         },
       ],
@@ -37,7 +36,7 @@ describe("relay contract", () => {
     expect(parsed.candidates[0]).toEqual(
       expect.objectContaining({
         symbol: "TOKEN",
-        source: "geckoterminal",
+        source: "gmgn",
       }),
     );
   });
@@ -53,9 +52,8 @@ describe("relay contract", () => {
         collector: "cloudflare-relay",
         sourceHealth: {
           gmgn: "healthy",
-          dexscreener: "healthy",
-          geckoterminal: "healthy",
-          twitter: "idle",
+          nitter: "healthy",
+          farcaster: "idle",
         },
         candidates: [
           {
@@ -68,7 +66,7 @@ describe("relay contract", () => {
             holderCount: 120,
             marketCap: 180_000,
             priceChange1h: 0,
-            source: "geckoterminal",
+            source: "gmgn",
           },
         ],
       }),
@@ -80,16 +78,14 @@ describe("relay contract", () => {
 
     const sourceHealth = RelaySourceHealthSchema.parse({
       gmgn: "degraded",
-      dexscreener: "healthy",
-      geckoterminal: "healthy",
-      twitter: "idle",
+      nitter: "healthy",
+      farcaster: "idle",
     });
 
     expect(sourceHealth).toEqual({
       gmgn: "degraded",
-      dexscreener: "healthy",
-      geckoterminal: "healthy",
-      twitter: "idle",
+      nitter: "healthy",
+      farcaster: "idle",
     });
   });
 
@@ -103,9 +99,8 @@ describe("relay contract", () => {
       collector: "cloudflare-relay",
       sourceHealth: {
         gmgn: "degraded",
-        dexscreener: "healthy",
-        geckoterminal: "healthy",
-        twitter: "idle",
+        nitter: "healthy",
+        farcaster: "idle",
       },
       candidates: [],
     };

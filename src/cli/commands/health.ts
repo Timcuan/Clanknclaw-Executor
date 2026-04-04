@@ -2,9 +2,15 @@ import { loadPersistedAgentControlStatus } from '../../agent-control.js'
 import { validateEnv } from '../../config.js'
 import { loadRuntimeHealthSnapshot } from '../../runtime-health.js'
 import { getSignerWallet } from '../../wallet.js'
+import { isRelayEnabled, fetchRelayShortlist } from '../../relay-client.js'
 
 interface HealthPayload {
   ok: boolean
+  checks: {
+    env: boolean
+    wallet: boolean
+    relay: boolean | 'disabled'
+  }
   signerWallet: string
   telegram: {
     configured: boolean
@@ -26,20 +32,59 @@ interface HealthPayload {
 }
 
 export async function healthCli(opts: { json?: boolean }): Promise<void> {
-  validateEnv(process.env as Record<string, string | undefined>)
+  const checks = {
+    env: false,
+    wallet: false,
+    relay: false as boolean | 'disabled',
+  }
+
+  // Env check
+  try {
+    validateEnv(process.env as Record<string, string | undefined>)
+    checks.env = true
+  } catch {
+    // console.error('Env validation failed:', String(err));
+  }
+
+  // Wallet check
+  let signerWallet = 'unknown'
+  try {
+    signerWallet = getSignerWallet()
+    checks.wallet = true
+  } catch {
+    // console.error('Wallet validation failed:', String(err));
+  }
+
+  // Relay check
+  const relayEnabled = isRelayEnabled()
+  if (!relayEnabled) {
+    checks.relay = 'disabled'
+  } else {
+    try {
+      const relayResult = await fetchRelayShortlist()
+      checks.relay = relayResult.status === 'success' || relayResult.status === 'stale'
+    } catch {
+      checks.relay = false
+    }
+  }
 
   const telegramConfigured = Boolean(process.env['TELEGRAM_BOT_TOKEN'])
   const telegramAuthorized = Boolean(process.env['TELEGRAM_CHAT_ID'])
-  if (!telegramConfigured || !telegramAuthorized) {
-    throw new Error('Telegram chat authorization is incomplete')
-  }
 
   const control = await loadPersistedAgentControlStatus()
   const runtimeHealth = await loadRuntimeHealthSnapshot()
 
+  const ok = 
+    checks.env && 
+    checks.wallet && 
+    (checks.relay === 'disabled' || checks.relay === true) &&
+    telegramConfigured &&
+    telegramAuthorized
+
   const payload: HealthPayload = {
-    ok: true,
-    signerWallet: getSignerWallet(),
+    ok,
+    checks,
+    signerWallet,
     telegram: {
       configured: telegramConfigured,
       authorized: telegramAuthorized,
@@ -67,6 +112,7 @@ export async function healthCli(opts: { json?: boolean }): Promise<void> {
   }
 
   console.log(`ok=${payload.ok}`)
+  console.log(`checks: env=${checks.env} wallet=${checks.wallet} relay=${checks.relay}`)
   console.log(`signerWallet=${payload.signerWallet}`)
   console.log(`telegram=${payload.telegram.configured && payload.telegram.authorized ? 'ready' : 'incomplete'}`)
   console.log(`relay=${payload.relay.enabled ? payload.relay.status : 'disabled'}`)
