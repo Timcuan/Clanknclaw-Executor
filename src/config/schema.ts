@@ -63,11 +63,11 @@ export const OperationsConfigSchema = z.object({
 });
 
 export const LlmConfigSchema = z.object({
-  screenerModel: z.string().default("google/gemini-2.0-flash-001"),
-  analysisModel: z.string().default("google/gemini-2.0-flash-001"),
-  deployModel: z.string().default("google/gemini-2.0-flash-001"),
-  managerModel: z.string().default("google/gemini-2.0-flash-001"),
-  lessonsModel: z.string().default("google/gemini-2.0-flash-001"),
+  screenerModel: z.string().default("google/gemini-flash-2.0-001"),
+  analysisModel: z.string().default("google/gemini-flash-2.0-001"),
+  deployModel: z.string().default("google/gemini-flash-2.0-001"),
+  managerModel: z.string().default("google/gemini-flash-2.0-001"),
+  lessonsModel: z.string().default("google/gemini-flash-2.0-001"),
   temperature: z.number().min(0).max(1).default(0.2),
   screenerMaxTokens: z.number().int().positive().default(1500),
   analysisMaxTokens: z.number().int().positive().default(800),

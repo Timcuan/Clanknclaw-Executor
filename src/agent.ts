@@ -182,7 +182,7 @@ PLEASE PRESENT A PROPOSAL TO THE USER BASED ON THIS DATA.`,
         }
 
         // If primary model failed and we have a fallback, try it once
-        const fallbackModel = 'google/gemini-2.0-flash-001'
+        const fallbackModel = 'google/gemini-flash-2.0-001'
         if (selectedModel !== fallbackModel) {
           log.warn({ step, originalModel: selectedModel, fallbackModel }, 'Switching to fallback model')
           try {
