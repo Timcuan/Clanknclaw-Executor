@@ -86,6 +86,18 @@ export function buildDashboardApp(opts: DashboardAppOptions) {
     if (path === '/api/ipfs/cleanup' && method === 'POST') return handlePostIpfsCleanup()
     if (path === '/api/logs' && method === 'GET') return handleGetLogs(url)
 
+    // PWA manifest
+    if (path === '/manifest.json' && method === 'GET') {
+      // @ts-ignore - Bun global
+      const manifestFile = Bun.file('src/dashboard/frontend/manifest.json')
+      if (await manifestFile.exists()) {
+        return new Response(await manifestFile.text(), {
+          headers: { 'Content-Type': 'application/manifest+json' },
+        })
+      }
+      return new Response('Not Found', { status: 404 })
+    }
+
     // Frontend - serve index.html for all other GET routes (SPA)
     if (method === 'GET') {
       try {

@@ -69,9 +69,12 @@ async function main(): Promise<void> {
   await setAgentControl({ target: "screener", action: "start" });
   await setAgentControl({ target: "manager", action: "start" });
 
-  const dashboardPassword = process.env["DASHBOARD_PASSWORD"] || "admin";
-  const dashboardPort = Number(process.env["DASHBOARD_PORT"] || 3000);
-  await startDashboard({ password: dashboardPassword, port: dashboardPort });
+  const dashboardPassword = process.env["DASHBOARD_PASSWORD"];
+  const dashboardPort = Number(process.env["DASHBOARD_PORT"] ?? "3456");
+  if (dashboardPassword) {
+    await startDashboard({ password: dashboardPassword, port: dashboardPort });
+    log.info({ port: dashboardPort }, "Dashboard started");
+  }
 
   await startTelegramBot();
 }
@@ -81,7 +84,7 @@ async function shutdown(signal: "SIGINT" | "SIGTERM"): Promise<void> {
   shutdownStarted = true;
   log.info({ signal }, "Shutting down Executor");
   try {
-    await stopDashboard();
+    if (process.env["DASHBOARD_PASSWORD"]) await stopDashboard();
     const { shutdownAgentControl } = await import("./agent-control.js");
     await shutdownAgentControl();
   } catch (err) {
