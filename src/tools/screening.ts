@@ -121,6 +121,23 @@ function buildGmgnFetchOptions(options: {
   return result;
 }
 
+async function fetchGmgnWithRetry(requestUrl: string, options: RequestInit): Promise<Response> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(requestUrl, options);
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0) {
+        log.warn({ url: requestUrl, err }, "GMGN fetch attempt 1 failed, retrying in 500ms");
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function fetchGmgnJson(
   url: string,
   headers: Record<string, string>,
@@ -133,7 +150,7 @@ async function fetchGmgnJson(
       requestUrl = `${proxyUrl}&url=${encodeURIComponent(url)}`;
     }
 
-    const res = await fetch(requestUrl, {
+    const res = await fetchGmgnWithRetry(requestUrl, {
       headers,
       signal: AbortSignal.timeout(proxyUrl ? 25000 : 10000),
     });

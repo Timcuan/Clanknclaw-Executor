@@ -122,21 +122,35 @@ describe('fetchGmgnTrending', () => {
     }
   })
 
+  it('retries once on network error before falling back', async () => {
+    let callCount = 0
+    const mockFetch = vi.fn().mockImplementation(() => {
+      callCount++
+      if (callCount === 1) return Promise.reject(new Error('network error'))
+      return Promise.resolve({ ok: true, json: async () => mockGmgnResponse })
+    })
+    vi.stubGlobal('fetch', mockFetch)
+    const { fetchGmgnTrending } = await import('./screening.js')
+    await fetchGmgnTrending('sol', '1h')
+    expect(callCount).toBe(2) // one failure + one retry
+  })
+
   it('falls back to CodeTabs when direct GMGN request throws on VPS-like network failures', async () => {
     vi.stubGlobal('fetch', vi.fn()
-      .mockRejectedValueOnce(new Error('connect timeout'))
+      .mockRejectedValueOnce(new Error('connect timeout')) // attempt 1
+      .mockRejectedValueOnce(new Error('connect timeout')) // retry attempt 2
       .mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify(mockGmgnResponse),
-      }))
+      })) // CodeTabs fallback
 
     const { fetchGmgnTrending } = await import('./screening.js')
     const tokens = await fetchGmgnTrending('sol', '1h')
 
     expect(tokens).toHaveLength(1)
     expect(tokens[0]?.symbol).toBe('HYPE')
-    expect(vi.mocked(global.fetch)).toHaveBeenCalledTimes(2)
-    const [fallbackUrl] = vi.mocked(global.fetch).mock.calls[1] as [string, RequestInit]
+    expect(vi.mocked(global.fetch)).toHaveBeenCalledTimes(3)
+    const [fallbackUrl] = vi.mocked(global.fetch).mock.calls[2] as [string, RequestInit]
     expect(fallbackUrl).toContain('api.codetabs.com/v1/proxy')
   })
 
