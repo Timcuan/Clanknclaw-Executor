@@ -13,6 +13,7 @@ export class LessonsManager {
   constructor(file = 'data/lessons.json', archiveFile = 'data/lessons-archive.json') {
     this.file = file
     this.archiveFile = archiveFile
+    this.archiveOldLessons().catch(() => {})
   }
 
   private async read(): Promise<LessonsStore> {
